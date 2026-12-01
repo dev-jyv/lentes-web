@@ -169,11 +169,7 @@ test.describe("Home", () => {
   }
 
   for (const vp of anchos) {
-    // BUG: ninguna tarjeta del mosaico deberia tener el texto cortado — de 600 a ~640 px la fila de 3 columnas deja
-    // la foto de tipo de lente (PhotoTile, overflow-hidden) en ~190 px y "Tórico (astigmatismo)" + flecha se corta a la derecha.
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
     test(`H1 Texto de las tarjetas del mosaico sin cortar (${vp.nombre} ${vp.width}px)`, async ({ page }) => {
-      test.skip(vp.width === 639 || vp.width === 640, "BUG: el texto de la foto de tipo de lente se corta en la fila de 3 columnas de 600 a ~640 px");
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/");
       const mosaico = page.getByRole("region", { name: "Categorías" });
@@ -189,12 +185,7 @@ test.describe("Home", () => {
   }
 
   for (const vp of anchos) {
-    // BUG: el boton (CTA) del hero y los puntos de paginacion deberian quedar separados >= 16 px sin encimarse (HAL-08) —
-    // bajo md (768) los puntos van a bottom-20 del hero (components/tienda/hero-carousel.tsx) y quedan encima del CTA
-    // (320-390), a ~10 px (599) o a ~4 px de el (600-767).
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
     test(`H1 Separacion entre el CTA del hero y los puntos (${vp.nombre} ${vp.width}px)`, async ({ page }) => {
-      test.skip(vp.width < 768, "BUG: los puntos del carrusel se enciman o quedan a menos de 16 px del CTA del hero bajo 768 px");
       await page.setViewportSize({ width: vp.width, height: vp.height });
       // Sin avance automatico: se mide la primera diapositiva quieta
       await page.emulateMedia({ reducedMotion: "reduce" });

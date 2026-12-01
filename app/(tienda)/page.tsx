@@ -46,7 +46,7 @@ async function featuredOrNewest(featured: Product[] | undefined, category: Produ
 function SlideText({ first, title, subtitle, children }: { first: boolean; title: React.ReactNode; subtitle?: string | null; children: React.ReactNode }) {
   const Heading = first ? "h1" : "h2";
   return (
-    <div className="relative mx-auto max-w-xl space-y-5 text-center text-white lg:mx-0 lg:w-1/2 lg:max-w-none lg:px-10">
+    <div className="relative mx-auto max-w-xl space-y-4 text-center text-white sm:space-y-5 lg:mx-0 lg:w-1/2 lg:max-w-none lg:px-10">
       <Heading className="text-4xl leading-[1.05] font-extrabold sm:text-5xl xl:text-6xl">{title}</Heading>
       {subtitle && <p className="text-lg text-white/90">{subtitle}</p>}
       <div className="flex flex-wrap justify-center gap-3">{children}</div>
@@ -56,7 +56,8 @@ function SlideText({ first, title, subtitle, children }: { first: boolean; title
 
 function BannerSlide({ banner, first }: { banner: HomeBanner; first: boolean }) {
   return (
-    <div className="relative flex h-full items-center bg-band">
+    // pb-32 bajo md: el texto se centra por encima de los puntos del carrusel (bottom-16) para no encimarse con el CTA.
+    <div className="relative flex h-full items-center bg-band pb-32 md:pb-0">
       <Image src={imageSrc(banner.image_url)!} alt={banner.image_alt ?? ""} fill unoptimized priority={first} sizes="100vw" className="object-cover" />
       <span aria-hidden="true" className="absolute inset-0 bg-black/45 lg:bg-gradient-to-r lg:from-black/70 lg:via-black/35 lg:to-transparent" />
       <div className="container-page relative">
@@ -73,7 +74,7 @@ function BannerSlide({ banner, first }: { banner: HomeBanner; first: boolean }) 
 // Diapositiva de marca: fondo de marca con una ilustración, sin foto.
 function DefaultSlide({ first, title, subtitle, art, children }: { first: boolean; title: React.ReactNode; subtitle: string | null; art: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex h-full items-center bg-band bg-[radial-gradient(circle_at_78%_50%,color-mix(in_srgb,var(--blue-vivid)_55%,transparent),transparent_60%)]">
+    <div className="flex h-full items-center bg-band pb-32 md:pb-0 bg-[radial-gradient(circle_at_78%_50%,color-mix(in_srgb,var(--blue-vivid)_55%,transparent),transparent_60%)]">
       <div className="container-page flex items-center">
         <SlideText first={first} title={title} subtitle={subtitle}>{children}</SlideText>
         {art && <div className="hidden w-1/2 justify-center text-white lg:flex">{art}</div>}

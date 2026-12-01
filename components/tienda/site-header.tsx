@@ -28,7 +28,8 @@ export async function SiteHeader() {
     <>
       {home?.promo_bar && <PromoBar banner={home.promo_bar} />}
       <header className="sticky top-0 z-40 border-b bg-card">
-        <div className="container-page flex h-16 items-center gap-3 lg:h-18 lg:gap-8">
+        {/* flex-wrap: con el texto agrandado (200 %) las acciones bajan de renglón en vez de salirse de la pantalla. */}
+        <div className="container-page flex min-h-16 flex-wrap items-center gap-3 lg:min-h-18 lg:gap-8">
           <MobileMenu items={items} />
           <Link href="/" aria-label={t("nav.home")} className="flex min-h-11 shrink-0 items-center">
             <Wordmark />

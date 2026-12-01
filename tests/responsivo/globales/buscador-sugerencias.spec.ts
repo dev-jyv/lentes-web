@@ -117,9 +117,7 @@ test.describe("Componentes globales (header, menu movil, mega menu, footer)", ()
       await expect(page.locator(`#${id}-panel`)).toBeHidden();
     });
 
-    // BUG: cada chip de "Sugeridos" del buscador debería medir >= 44 px de alto — mide 36 px (min-h-9) en todos los anchos.
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    test.skip(`G4 Chips sugeridos del buscador miden >= 44 px - ${nombre}`, async ({ page }) => {
+    test(`G4 Chips sugeridos del buscador miden >= 44 px - ${nombre}`, async ({ page }) => {
       await page.setViewportSize(vp);
       await page.goto("/");
       const id = idBuscador(page);

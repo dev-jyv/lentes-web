@@ -146,7 +146,7 @@ export function SearchSuggest({ id, className = "", chips, featured, recommended
                       key={c.href}
                       href={c.href}
                       {...option(i)}
-                      className="inline-flex min-h-9 items-center rounded-full border bg-card px-4 text-sm transition-colors hover:border-primary hover:bg-accent aria-selected:border-primary aria-selected:bg-accent"
+                      className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm transition-colors hover:border-primary hover:bg-accent aria-selected:border-primary aria-selected:bg-accent"
                     >
                       {c.label}
                     </Link>

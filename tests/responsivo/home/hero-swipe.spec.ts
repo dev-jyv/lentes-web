@@ -114,9 +114,7 @@ test.describe("Home", () => {
     expect((await estadoTrack(page)).scrollY).toBe(0);
   });
 
-  // BUG: los puntos de paginacion del hero deberian medir >= 44 px de area de toque — miden 40x40 px (size-10 en components/tienda/hero-carousel.tsx:99).
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip("H2 Carrusel: puntos de paginacion con area de toque >= 44 px", async ({ page }) => {
+  test("H2 Carrusel: puntos de paginacion con area de toque >= 44 px", async ({ page }) => {
     await page.setViewportSize(V3);
     await page.goto("/");
     await expect(page.locator("section[aria-roledescription]")).toBeVisible();

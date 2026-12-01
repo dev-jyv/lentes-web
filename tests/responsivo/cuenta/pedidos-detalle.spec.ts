@@ -152,12 +152,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(escrituras).toEqual([]);
     });
 
-    // BUG: el detalle de pedido no debe tener scroll horizontal ni tarjetas fuera del viewport a 320 px — a 320 px la pagina mide 345 px de ancho:
-    // en components/cuenta/order-detail.tsx la fila de la guia ("mt-1 flex items-center justify-between gap-2": numero de guia + boton "Copiar guia")
-    // no se envuelve, y la cuadricula ("grid gap-6", sin grid-cols-[minmax(0,1fr)] bajo lg) crece hasta ese min-content y empuja todas las tarjetas.
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
     test(`U3 Detalle de pedido sin desborde horizontal a ${ancho}px`, async ({ page }) => {
-      test.skip(ancho === 320, "BUG: la fila de la guia del detalle de pedido desborda a 320 px (scroll horizontal de 345 px)");
       await page.setViewportSize({ width: ancho, height: 844 });
       const escrituras = vigilarEscrituras(page);
       await irAlDetalle(page, await abrirPedidos(page));
@@ -175,10 +170,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(escrituras).toEqual([]);
     });
 
-    // BUG: los botones "Ver detalle" y "Volver a pedir" de cada tarjeta del listado deben medir >= 44 px de alto — miden 36 px
-    // (components/cuenta/order-history.tsx usa buttonVariants({ size: "lg" }) = h-9).
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    test.skip(`U3 Pedidos, botones de la tarjeta >= 44 px a ${ancho}px`, async ({ page }) => {
+    test(`U3 Pedidos, botones de la tarjeta >= 44 px a ${ancho}px`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 844 });
       const escrituras = vigilarEscrituras(page);
       await abrirPedidos(page);
@@ -190,10 +182,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(escrituras).toEqual([]);
     });
 
-    // BUG: el boton "Agregar al carrito" de la vista previa de recompra debe medir >= 44 px de alto — mide 36 px
-    // (components/tienda/reorder.tsx usa <Button size="lg"> = h-9).
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    test.skip(`U3 Recompra, boton Agregar al carrito >= 44 px a ${ancho}px`, async ({ page }) => {
+    test(`U3 Recompra, boton Agregar al carrito >= 44 px a ${ancho}px`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 844 });
       const escrituras = vigilarEscrituras(page);
       await irAlDetalle(page, await abrirPedidos(page));

@@ -137,7 +137,7 @@ export function OrderView({ order, back, guest = false, aside }: { order: Order;
 
       <Progress order={order} />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-labelledby="order-items" className="rounded-2xl border bg-card px-5 pt-5">
           <h2 id="order-items" className="text-lg">{t("orders.items")}</h2>
           {lenses.length > 0 && (
@@ -173,8 +173,8 @@ export function OrderView({ order, back, guest = false, aside }: { order: Order;
             <section aria-labelledby="order-tracking" className="rounded-2xl border bg-card p-5">
               <h2 id="order-tracking" className="mb-2 flex items-center gap-2 text-lg"><Truck className="size-5 text-blue" aria-hidden="true" />{t("orders.trackingTitle")}</h2>
               {order.tracking_carrier && <p className="text-sm text-muted-foreground">{order.tracking_carrier}</p>}
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="optic">{order.tracking_number}</span>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="optic min-w-0 break-all">{order.tracking_number}</span>
                 {clipboard && (
                   <Button variant="outline" size="sm" onClick={async () => {
                     await navigator.clipboard.writeText(order.tracking_number!);

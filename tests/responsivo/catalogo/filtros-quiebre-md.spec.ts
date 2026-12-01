@@ -119,13 +119,6 @@ test.describe("Catalogo y marcas", () => {
       test(`C1 Enlaces de filtro con alto tactil >= 40 px (${ruta} ${vp.width}px)`, async ({
         page,
       }) => {
-        // BUG: los enlaces de filtro de la barra lateral deberian medir >= 40 px de alto (objetivo tactil) —
-        // desde 768 miden 20 px porque catalog-filters.tsx les quita el alto minimo con md:min-h-0 (hallazgo RSP-02).
-        // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-        test.skip(
-          vp.width >= 768,
-          "BUG: enlaces de filtro de la barra lateral de 20 px de alto desde 768 (RSP-02)",
-        );
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto(ruta);
         const aside = page.getByRole("complementary", { name: "Filtros" });

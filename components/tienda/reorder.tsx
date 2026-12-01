@@ -88,7 +88,7 @@ export function Reorder({ orderId }: { orderId: string }) {
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {unavailable.length === 0 && (
-        <Button size="lg" onClick={add} disabled={busy}>
+        <Button size="lg" className="h-11" onClick={add} disabled={busy}>
           {busy ? t("frames.adding") : t("frames.addToCart")}
         </Button>
       )}

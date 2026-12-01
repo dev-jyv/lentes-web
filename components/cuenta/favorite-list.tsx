@@ -14,9 +14,9 @@ export function FavoriteList() {
   if (!items) return <Skeleton className="h-64 w-full" />;
   if (!items.length) {
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed px-6 py-12 text-center">
         <p className="text-muted-foreground">{t("favorites.empty")}</p>
-        <Link href="/armazones" className={buttonVariants({ variant: "outline" })}>{t("favorites.browseFrames")}</Link>
+        <Link href="/armazones" className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 px-5" })}>{t("favorites.browseFrames")}</Link>
       </div>
     );
   }

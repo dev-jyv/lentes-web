@@ -84,9 +84,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(escrituras).toEqual([]);
     });
 
-    // BUG: el CTA "Ver armazones" del estado vacio deberia medir >= 44 px de alto — mide 32 px (buttonVariants talla default, h-8) en 320, 768, 1023 y 1024.
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    test.skip(`U4 Favoritos: CTA del estado vacio de al menos 44 px a ${ancho}px`, async ({ page }) => {
+    test(`U4 Favoritos: CTA del estado vacio de al menos 44 px a ${ancho}px`, async ({ page }) => {
       const { rejilla, cta } = await abrirFavoritos(page, ancho);
       test.skip((await rejilla.count()) > 0, "La cuenta tiene favoritos: no hay estado vacio que medir");
       await expect(cta).toBeVisible();
@@ -94,9 +92,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(b.height).toBeGreaterThanOrEqual(44);
     });
 
-    // BUG: el CTA del estado vacio deberia estar centrado en la columna de contenido (como en Pedidos y Direcciones) — queda alineado a la izquierda (desvio de 86 a 430 px).
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    test.skip(`U4 Favoritos: CTA del estado vacio centrado a ${ancho}px`, async ({ page }) => {
+    test(`U4 Favoritos: CTA del estado vacio centrado a ${ancho}px`, async ({ page }) => {
       const { rejilla, cta, contenido } = await abrirFavoritos(page, ancho);
       test.skip((await rejilla.count()) > 0, "La cuenta tiene favoritos: no hay estado vacio que medir");
       await expect(cta).toBeVisible();

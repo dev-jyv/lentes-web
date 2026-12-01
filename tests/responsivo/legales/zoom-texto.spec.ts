@@ -22,15 +22,7 @@ async function zoom200(page: Page) {
 
 test.describe("Legales y errores", () => {
   for (const ruta of RUTAS) {
-    // BUG: sin scroll horizontal con la fuente al 200% en V3 (390x844) — la app desborda: scrollWidth=593 en las 4 rutas.
-    // Culpable comun: la fila superior del header (components/tienda/site-header.tsx:30-41). Los controles crecen con rem
-    // (size-11 = 88 px, gap-1) y el logo es shrink-0, asi que "Iniciar sesion", Favoritos y Carrito
-    // (div.ml-auto en site-header.tsx:37) terminan en x=593: Favoritos y Carrito quedan fuera de pantalla.
-    // Ademas, solo en "/": los bloques de color del mosaico (ColorBlock, components/tienda/home-mosaic.tsx:76-84) no
-    // parten sus etiquetas; "Mensual", "Multifocal" y "Tórico (astigmatismo)" desbordan su tarjeta hasta x=476.
-    // /lentes, /login y /carrito no desbordan si se ocultan las acciones del header.
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    test.skip(`L2 Zoom de texto sin scroll horizontal - ${ruta}`, async ({ page }) => {
+    test(`L2 Zoom de texto sin scroll horizontal - ${ruta}`, async ({ page }) => {
       await page.goto(ruta);
       await zoom200(page);
 

@@ -109,7 +109,7 @@ export default async function FramePage({ params }: Props) {
         ]}
       />
       <FrameSelection variants={p.frame_variants}>
-        <div className="grid gap-10 lg:grid-cols-2">
+        <div className="grid gap-10 md:grid-cols-2">
           <ProductGallery images={images} alt={p.name} />
           <div className="space-y-6">
             <div className="space-y-1">
