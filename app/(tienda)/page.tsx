@@ -189,7 +189,7 @@ function ProductRow({ title, href, products, className = "" }: { title: string; 
     <section className={`container-page space-y-4 py-8 ${className}`}>
       <div className="flex items-end justify-between">
         <h2 className="text-2xl">{title}</h2>
-        <Link href={href} className="text-sm font-medium text-primary hover:underline">{t("home.viewAll")}</Link>
+        <Link href={href} className="-my-2 inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline">{t("home.viewAll")}</Link>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {products.map((p) => <ProductCard key={p.id} product={p} />)}
@@ -290,7 +290,7 @@ export default async function HomePage() {
         <section className="container-page space-y-4 py-8">
           <div className="flex items-end justify-between">
             <h2 className="text-2xl">{t("brands.title")}</h2>
-            <Link href="/marcas" className="text-sm font-medium text-primary hover:underline">{t("home.viewAllBrands")}</Link>
+            <Link href="/marcas" className="-my-2 inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline">{t("home.viewAllBrands")}</Link>
           </div>
           <ul className="flex flex-wrap gap-2">
             {brands.map((b) => (

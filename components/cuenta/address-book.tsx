@@ -110,7 +110,8 @@ export function AddressBook() {
       )}
 
       <Sheet open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        {/* El Sheet y el AlertDialog se montan en un portal, fuera del ph-no-capture del panel: llevan el suyo. */}
+        <SheetContent className="ph-no-capture w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>{editing === "new" ? t("account.addresses.addTitle") : t("account.addresses.editTitle")}</SheetTitle>
           </SheetHeader>
@@ -130,7 +131,7 @@ export function AddressBook() {
       </Sheet>
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent className="ph-no-capture">
           <AlertDialogHeader>
             <AlertDialogTitle>{t("account.addresses.deleteTitle", { name: deleting?.recipient ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>{t("account.addresses.deleteBody")}</AlertDialogDescription>

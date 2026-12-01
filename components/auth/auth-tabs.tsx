@@ -12,6 +12,9 @@ type Tab = "login" | "register";
 // Control segmentado: la pestaña activa es una píldora sobre el riel.
 const tabClass = "h-10 flex-1 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:text-foreground data-active:shadow-sm";
 
+// El panel recibe foco con Tab (base-ui le da tabIndex 0): necesita indicador visible.
+const panelClass = "rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
 // /login y /registro son la misma página: la URL decide la pestaña y cambiar de pestaña cambia la URL.
 export function AuthTabs({ initial, next, email }: { initial: Tab; next?: string; email?: string }) {
   const router = useRouter();
@@ -28,8 +31,8 @@ export function AuthTabs({ initial, next, email }: { initial: Tab; next?: string
         <Tabs.Tab value="login" className={tabClass}>{t("auth.tabs.login")}</Tabs.Tab>
         <Tabs.Tab value="register" className={tabClass}>{t("auth.tabs.register")}</Tabs.Tab>
       </Tabs.List>
-      <Tabs.Panel value="login" className="outline-none"><LoginForm next={next} /></Tabs.Panel>
-      <Tabs.Panel value="register" className="outline-none"><RegisterForm next={next} email={email} /></Tabs.Panel>
+      <Tabs.Panel value="login" className={panelClass}><LoginForm next={next} /></Tabs.Panel>
+      <Tabs.Panel value="register" className={panelClass}><RegisterForm next={next} email={email} /></Tabs.Panel>
     </Tabs.Root>
   );
 }

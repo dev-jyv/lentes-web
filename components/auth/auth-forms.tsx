@@ -26,9 +26,11 @@ const password = z.string().min(8, t("validation.minPassword"));
 
 // Etiqueta flotante dentro del campo: sube al enfocar o escribir, sin fondo que tapar.
 export function FloatingField({
-  id, label, type = "text", error, autoComplete, reg, className,
+  id, label, type = "text", error, hint, autoComplete, reg, className,
 }: {
   id: string; label: string; type?: string; error?: string; autoComplete?: string;
+  // Requisito visible antes de escribir; el error lo sustituye cuando aparece.
+  hint?: string;
   reg: React.ComponentProps<"input">; className?: string;
 }) {
   const [shown, setShown] = useState(false);
@@ -37,7 +39,7 @@ export function FloatingField({
     <div className={cn("space-y-1", className)}>
       <div className="relative">
         <Input id={id} type={password && shown ? "text" : type} autoComplete={autoComplete} aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined} placeholder=" "
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} placeholder=" "
           className={cn("peer h-14 rounded-xl px-4 pt-5 pb-1.5 text-base md:text-base", password && "pr-12")} {...reg} />
         <Label htmlFor={id} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-normal text-muted-foreground transition-all peer-focus:top-4 peer-focus:text-xs peer-focus:text-primary peer-[:not(:placeholder-shown)]:top-4 peer-[:not(:placeholder-shown)]:text-xs">
           {label}
@@ -49,7 +51,11 @@ export function FloatingField({
           </button>
         )}
       </div>
-      {error && <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>}
+      {error ? (
+        <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>
+      ) : hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>
+      )}
     </div>
   );
 }
@@ -231,7 +237,8 @@ export function RegisterForm({ next, email: initialEmail }: { next?: string; ema
           error={errors.email?.message} reg={register("email")} />
         <div className="space-y-2">
           <FloatingField id={`${id}password`} label={t("auth.register.passwordRequired")} type="password"
-            autoComplete="new-password" error={errors.password?.message} reg={register("password")} />
+            autoComplete="new-password" error={errors.password?.message} hint={t("validation.minPassword")}
+            reg={register("password")} />
           <StrengthMeter value={pw} />
         </div>
         <div className="ph-no-capture flex items-start gap-2">
@@ -317,7 +324,7 @@ export function NewPasswordForm() {
       router.replace("/cuenta");
     })}>
       <FloatingField id="password" label={t("auth.newPassword.title")} type="password" autoComplete="new-password"
-        error={errors.password?.message} reg={register("password")} />
+        error={errors.password?.message} hint={t("validation.minPassword")} reg={register("password")} />
       <Notice error={error} />
       <Button type="submit" className={authButton} disabled={isSubmitting}>{t("common.save")}</Button>
     </form>

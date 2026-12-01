@@ -134,7 +134,7 @@ function CartLine({ item: i, pending, busy, onQuantity, onRemove }: {
             <button type="button" aria-label={t("cart.decrease")}
               disabled={i.quantity <= 1 || busy}
               onClick={() => onQuantity(i, -1)}
-              className="grid size-9 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
+              className="grid size-10 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
               <Minus className="size-4" aria-hidden="true" />
             </button>
             <span className="grid w-8 place-items-center text-sm font-medium" aria-busy={updating}>
@@ -152,7 +152,7 @@ function CartLine({ item: i, pending, busy, onQuantity, onRemove }: {
             <button type="button" aria-label={t("cart.increase")}
               disabled={i.quantity >= Math.min(MAX_QUANTITY, i.available) || busy}
               onClick={() => onQuantity(i, 1)}
-              className="grid size-9 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
+              className="grid size-10 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </div>

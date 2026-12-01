@@ -60,7 +60,11 @@ export function SearchSuggest({ id, className = "", chips, featured, recommended
   };
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Escape") return close();
+    if (e.key === "Escape") {
+      // Sin preventDefault, el input type="search" borra el texto, dispara onChange y vuelve a abrir el panel.
+      e.preventDefault();
+      return close();
+    }
     if (!expanded || !options.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

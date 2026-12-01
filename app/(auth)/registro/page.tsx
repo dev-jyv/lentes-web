@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: t("auth.register.title"), robots: { i
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
   const { next, email } = await searchParams;
   return (
-    <AuthShell title={t("auth.tabs.title")} subtitle={t("auth.register.subtitle")}>
+    <AuthShell title={t("auth.register.heading")} subtitle={t("auth.register.subtitle")}>
       <AuthTabs initial="register" next={next} email={email?.slice(0, 254)} />
     </AuthShell>
   );
