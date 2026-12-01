@@ -6,9 +6,16 @@ import { expect, test } from "@playwright/test";
 // Escenario ANONIMO
 test.use({ storageState: { cookies: [], origins: [] }, hasTouch: true });
 
+// El quiebre sm del proyecto es 600 px (--breakpoint-sm en app/globals.css), no los 640 de
+// Tailwind por defecto que supone el plan. 599/600 son los anchos de borde reales; 639/640 se
+// conservan y ya usan el layout en fila.
+const QUIEBRE_SM = 600;
+
 const anchos = [
   { nombre: "V1", width: 320, height: 640 },
   { nombre: "V3", width: 390, height: 844 },
+  { nombre: "599", width: 599, height: 900 },
+  { nombre: "600", width: 600, height: 900 },
   { nombre: "639", width: 639, height: 900 },
   { nombre: "640", width: 640, height: 900 },
   { nombre: "V5", width: 768, height: 1024 },
@@ -43,11 +50,11 @@ test.describe("Componentes globales (header, menu movil, mega menu, footer)", ()
       const c = (await copyright.boundingBox())!;
       const n = (await nav.boundingBox())!;
 
-      if (vp.width < 640) {
-        // Bajo 640 el texto y la navegacion se apilan
+      if (vp.width < QUIEBRE_SM) {
+        // Bajo sm (600) el texto y la navegacion se apilan
         expect(n.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
       } else {
-        // Desde 640 pasan a fila: la navegacion queda a la derecha sin encimarse con el copyright
+        // Desde sm (600) pasan a fila: la navegacion queda a la derecha sin encimarse con el copyright
         expect(n.x).toBeGreaterThanOrEqual(c.x + c.width - 1);
         expect(n.y).toBeLessThan(c.y + c.height);
       }

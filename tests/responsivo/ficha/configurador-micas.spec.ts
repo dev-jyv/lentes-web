@@ -112,15 +112,21 @@ test.describe("Ficha de producto y configurador de micas", () => {
       await expect(dialogo.locator("p:has-text('Subtotal') strong")).not.toHaveText(subtotalAntes);
       await pieVisible(page, "Agregar al carrito");
 
-      // Atras funciona y conserva la seleccion
-      await dialogo.getByRole("button", { name: "Atrás" }).click();
+      // Atras (icono "Paso anterior" en la cabecera, solo desde el paso 2) funciona y conserva la seleccion
+      await dialogo.getByRole("button", { name: "Paso anterior" }).click();
       await expect(dialogo.getByText("Paso 1 de 2")).toBeVisible();
       await expect(dialogo.getByRole("radio", { name: /^Sin graduación/ })).toBeChecked();
       await pieVisible(page, "Continuar");
 
       // El foco queda atrapado dentro del dialogo al tabular
-      for (let i = 0; i < 8; i++) await page.keyboard.press("Tab");
-      expect(await page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"))).toBe(true);
+      // Al dar la vuelta, Base UI pasa un instante por un "focus guard" fuera del dialogo y luego regresa
+      // el foco adentro; por eso se espera a que el foco se asiente tras cada Tab en vez de leerlo al instante.
+      for (let i = 0; i < 8; i++) {
+        await page.keyboard.press("Tab");
+        await expect
+          .poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]")))
+          .toBe(true);
+      }
 
       // Esc cierra y el foco vuelve al boton Elegir micas
       await page.keyboard.press("Escape");
@@ -149,7 +155,8 @@ test.describe("Ficha de producto y configurador de micas", () => {
     await expect(dialogo.getByText("Paso 2 de 2")).toBeVisible();
     await esperarQueCabe(page);
     await pieVisible(page, "Agregar al carrito");
-    await expect(dialogo.getByRole("button", { name: "Atrás" })).toBeInViewport();
+    // Atras es el icono "Paso anterior" de la cabecera
+    await expect(dialogo.getByRole("button", { name: "Paso anterior" })).toBeInViewport();
   });
 
   test("P3 Rotar V3 -> V4 -> V5 con el configurador abierto conserva paso y selecciones", async ({ page }) => {
