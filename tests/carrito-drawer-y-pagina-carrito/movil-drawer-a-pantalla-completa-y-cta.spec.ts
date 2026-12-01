@@ -64,9 +64,11 @@ test.describe("Carrito: drawer y pagina /carrito", () => {
     // El CTA es un Button renderizado como enlace: según el atributo role puede exponerse como link o button.
     const cta = drawer.getByRole("link", { name: "Continuar al pago" }).or(drawer.getByRole("button", { name: "Continuar al pago" }));
     await expect(cta).toBeVisible();
-    const caja = await cta.boundingBox();
-    expect(caja!.x).toBeGreaterThanOrEqual(0);
-    expect(caja!.x + caja!.width).toBeLessThanOrEqual(390);
+    // El drawer entra deslizándose: se mide cuando el CTA deja de moverse (si sigue fuera, el poll falla igual).
+    await expect.poll(async () => {
+      const c = (await cta.boundingBox())!;
+      return c.x >= 0 && c.x + c.width <= 390;
+    }).toBe(true);
     await cta.click();
     await expect(page).toHaveURL(/\/checkout$/);
 

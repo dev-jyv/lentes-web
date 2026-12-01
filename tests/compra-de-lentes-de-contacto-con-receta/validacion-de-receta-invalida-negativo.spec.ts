@@ -69,6 +69,8 @@ test.describe("Compra de lentes de contacto con receta", () => {
     if (tieneEje) {
       const indiceEje = etiquetas.findIndex((e) => /Eje/.test(e));
       await od.getByRole("combobox").nth(indiceEje).click();
+      // Se espera a que el desplegable termine de abrir: un Escape durante la animación de apertura no lo cierra.
+      await expect(page.getByRole("listbox")).toBeVisible();
       const ejes = await page.getByRole("option").allInnerTexts();
       for (const e of ejes) {
         const n = Number(e.replace("°", ""));
@@ -76,9 +78,11 @@ test.describe("Compra de lentes de contacto con receta", () => {
         expect(n).toBeLessThanOrEqual(180);
       }
       await page.keyboard.press("Escape");
+      await expect(page.getByRole("listbox")).toBeHidden();
     }
     for (const grupo of [od, oi]) {
       await grupo.getByRole("combobox").last().click();
+      await expect(page.getByRole("listbox")).toBeVisible();
       const cajas = (await page.getByRole("option").allInnerTexts()).map(Number);
       // Expect: la UI no ofrece 0 ni 13; solo 1 a 8.
       expect(cajas).not.toContain(0);
@@ -86,6 +90,7 @@ test.describe("Compra de lentes de contacto con receta", () => {
       expect(Math.min(...cajas)).toBeGreaterThanOrEqual(1);
       expect(Math.max(...cajas)).toBeLessThanOrEqual(12);
       await page.keyboard.press("Escape");
+      await expect(page.getByRole("listbox")).toBeHidden();
     }
     void selectOd;
 

@@ -59,7 +59,7 @@ for (const vp of viewports) {
       await expect.soft(main.getByRole("link", { name: "¿Olvidaste tu contraseña?" })).toBeVisible();
       await expect.soft(main.getByRole("button", { name: "Iniciar sesión", exact: true }).last()).toBeVisible();
       // Turnstile: se comprueba su contenedor (hay site key), sin depender de que se resuelva.
-      await expect.soft(main.locator("form div.min-h-\\[65px\\]")).toHaveCount(1);
+      await expect.soft(main.locator("form div.min-h-\\[72px\\]")).toHaveCount(1);
       // Panel de beneficios: solo escritorio.
       const panel = page.getByText("Tu receta, tus pedidos y tu próxima compra en un solo lugar.");
       if (vp.desktop) await expect.soft(panel).toBeVisible();
@@ -78,7 +78,7 @@ for (const vp of viewports) {
       await expect.soft(main.getByRole("button", { name: "Mostrar contraseña" })).toBeVisible();
       await expect.soft(main.getByRole("button", { name: "Continuar con Google" })).toBeVisible();
       await expect.soft(main.getByRole("button", { name: "Crear cuenta", exact: true })).toBeVisible();
-      await expect.soft(main.locator("form div.min-h-\\[65px\\]")).toHaveCount(1);
+      await expect.soft(main.locator("form div.min-h-\\[72px\\]")).toHaveCount(1);
       expect.soft(await sinScrollHorizontal(page), "registro sin scroll horizontal").toBe(true);
 
       // El título de la pestaña del navegador refleja la pestaña activa.
