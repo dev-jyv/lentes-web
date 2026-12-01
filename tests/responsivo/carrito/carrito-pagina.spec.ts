@@ -52,10 +52,6 @@ const lineas = (page: Page) => page.getByRole("main").getByRole("listitem");
 test.describe("Carrito (drawer y /carrito)", () => {
   for (const vp of viewports) {
     test(`K2 Pagina /carrito con productos: desborde y quiebre lg (${vp.nombre} ${vp.width}x${vp.height})`, async ({ page }) => {
-      // BUG: a 320 px /carrito no debe tener scroll horizontal (scrollWidth <= 320) — la app mide scrollWidth = 354
-      // (RSP-01: la linea li.flex.gap-4 con contenido min-w-0 no se contrae; components/tienda/cart-view.tsx CartLine).
-      // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-      test.skip(vp.width === 320, "BUG: /carrito desborda a 320 px (scrollWidth 354, RSP-01)");
       await armarCarrito(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
@@ -113,9 +109,7 @@ test.describe("Carrito (drawer y /carrito)", () => {
     });
   }
 
-  // BUG: los botones de cantidad "Más"/"Menos" deben medir >= 44 px de area tactil — miden 40x40 px (size-10)
-  // en components/tienda/cart-view.tsx (CartLine). Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-  test.skip("K2 Areas tactiles de cantidad >= 44 px (V3 390x844)", async ({ page }) => {
+  test("K2 Areas tactiles de cantidad >= 44 px (V3 390x844)", async ({ page }) => {
     await armarCarrito(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/carrito");

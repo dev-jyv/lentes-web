@@ -26,7 +26,8 @@ function loadScript(): Promise<void> {
   });
 }
 
-// Reto invisible. El token se valida en Go (o en Supabase, para login/registro).
+// Reto invisible. El contenedor reserva los 72 px que mide el widget flexible para que el botón de envío no se mueva
+// al cargarlo (HAL-05). El token se valida en Go (o en Supabase, para login/registro).
 // Sin site key (desarrollo) no se renderiza y `required` es false.
 export function useTurnstile() {
   const [token, setToken] = useState<string | undefined>();
@@ -57,5 +58,5 @@ export function useTurnstile() {
     if (widgetId.current) window.turnstile?.reset(widgetId.current);
   }, []);
 
-  return { token, required, reset, widget: required ? <div ref={ref} className="min-h-[65px]" /> : null };
+  return { token, required, reset, widget: required ? <div ref={ref} className="min-h-[72px]" /> : null };
 }

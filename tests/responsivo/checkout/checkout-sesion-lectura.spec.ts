@@ -250,9 +250,7 @@ test.describe("Checkout y resultado", () => {
         expect(escrituras.n, "No debe haberse enviado ninguna escritura").toBe(0);
       });
 
-      // BUG: el boton Cancelar del formulario de nueva direccion en el checkout deberia medir >= 40 px de alto — mide 36 px (Button size="lg" = h-9).
-      // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-      test.skip("X2 Checkout con sesion: boton Cancelar de nueva direccion >= 40 px de alto", async ({ page }) => {
+      test("X2 Checkout con sesion: boton Cancelar de nueva direccion >= 40 px de alto", async ({ page }) => {
         const escrituras = await protegerEscrituras(page);
         await abrirCheckout(page);
         const { cancelar } = await abrirFormularioDireccion(page);

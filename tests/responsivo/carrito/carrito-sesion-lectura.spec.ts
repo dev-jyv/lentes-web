@@ -14,12 +14,7 @@ const viewports = [
 
 test.describe("Carrito (drawer y /carrito)", () => {
   for (const vp of viewports) {
-    // BUG: a 320 px /carrito no debe tener scroll horizontal (scrollWidth <= innerWidth) — la linea
-    // `li.flex.gap-4` de CartLine (components/tienda/cart-view.tsx) no se contrae y el scrollWidth es 354 (RSP-01).
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-    const definir = vp.width === 320 ? test.skip : test;
-
-    definir(`K3 Carrito de la cuenta con sesion (solo lectura) ${vp.width}x${vp.height}`, async ({ page }) => {
+    test(`K3 Carrito de la cuenta con sesion (solo lectura) ${vp.width}x${vp.height}`, async ({ page }) => {
       // Se registran las peticiones de escritura. Filtro: solo se vigilan POST/PUT/PATCH/DELETE hacia
       // rutas de carrito de la API; se excluyen telemetria (PostHog/Sentry) y refresco de sesion de Supabase.
       const escrituras: string[] = [];

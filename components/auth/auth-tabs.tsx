@@ -10,7 +10,7 @@ import { safeNext } from "@/lib/safe-next";
 type Tab = "login" | "register";
 
 // Control segmentado: la pestaña activa es una píldora sobre el riel.
-const tabClass = "h-10 flex-1 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:text-foreground data-active:shadow-sm";
+const tabClass = "h-11 flex-1 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:text-foreground data-active:shadow-sm";
 
 // El panel recibe foco con Tab (base-ui le da tabIndex 0): necesita indicador visible.
 const panelClass = "rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50";

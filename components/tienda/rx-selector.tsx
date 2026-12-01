@@ -154,7 +154,9 @@ function EyeBlock({
   return (
     <fieldset className="space-y-3 rounded-xl border bg-card p-4">
       <legend className="optic px-1 text-xs font-medium tracking-widest text-muted-foreground uppercase">{title}</legend>
-      <div className="grid grid-cols-2 gap-3">
+      {/* De md a xl la ficha va en dos columnas y OD/OI en otras dos: con los campos en pares cada selector quedaría tan
+          angosto que cortaría el valor (p. ej. "-10.00"), así que ahí van uno debajo de otro. */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-1 xl:grid-cols-2">
         <Controller control={control} name={`${name}.sphere`} render={({ field }) => (
           <Field label={t("rx.form.sphere")} abbr={t("rx.selector.abbr.sphere")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
             error={errors?.sphere?.message}

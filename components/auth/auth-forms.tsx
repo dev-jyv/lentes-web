@@ -144,7 +144,7 @@ export function LoginForm({ next, onSuccess }: { next?: string; onSuccess?: () =
       <div className="space-y-2">
         <FloatingField id={`${id}password`} label={t("auth.password")} type="password" autoComplete="current-password"
           error={errors.password?.message} reg={register("password")} />
-        <Link href="/recuperar" className="block w-fit ml-auto text-sm font-medium text-primary hover:underline">{t("auth.forgotPassword")}</Link>
+        <Link href="/recuperar" className="-mt-2 -mb-2.5 ml-auto flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline">{t("auth.forgotPassword")}</Link>
       </div>
       {turnstile.widget}
       <Notice error={error} />

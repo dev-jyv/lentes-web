@@ -12,8 +12,6 @@ const slug = process.env.E2E_LENS_SLUG || "acuvue-oasys-1-day";
 // --breakpoint-sm: 600px. Se conservan 639/640 del plan y se agregan 599/600 para
 // verificar el quiebre real de rx-selector (sm:grid-cols-2).
 const QUIEBRE_SM = 600;
-// Desde md (768 px) la ficha pasa a dos columnas (md:grid-cols-2 en la pagina).
-const QUIEBRE_MD = 768;
 
 const anchos = [
   { nombre: "V1", width: 320, height: 640 },
@@ -91,17 +89,9 @@ test.describe("Ficha de producto y configurador de micas", () => {
       expect(await sinScrollHorizontal(page)).toBe(true);
     });
 
-    // BUG: el valor elegido de esfera (.optic, p. ej. "+4.00") se ve completo en el trigger —
-    // desde 768 px la ficha va en 2 columnas, OD/OI en otras 2 y cada tarjeta en otra grid-cols-2,
-    // asi que el trigger mide ~58-68 px y line-clamp corta el valor (scrollWidth 42 vs clientWidth 16-26).
-    // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
     test(`P1 Ficha de lente de contacto: valores .optic completos en el selector (${vp.nombre} ${vp.width}x${vp.height})`, async ({
       page,
     }) => {
-      test.skip(
-        vp.width >= QUIEBRE_MD,
-        "BUG: desde 768 px el trigger de esfera corta el valor elegido (rx-selector.tsx, grids anidados)",
-      );
       const { od } = await abrirFicha(page, vp);
 
       // Valores .optic completos: el trigger de esfera no corta el texto del valor elegido
@@ -165,11 +155,7 @@ test.describe("Ficha de producto y configurador de micas", () => {
       expect(posts).toEqual([]);
     });
 
-    // BUG: al enviar sin graduacion, el primer campo con error queda visible bajo el header sticky
-    // (top >= bottom del header) — el foco lo desplaza a y=66 (V3) / y=0 (V4) y el header (bottom ~121 px)
-    // lo tapa; no hay scroll-margin-top/scroll-padding-top que compense el header.
-    // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-    test.skip(`P1 Ficha de lente de contacto: el primer error no queda detras del header (${vp.nombre} ${vp.width}x${vp.height})`, async ({
+    test(`P1 Ficha de lente de contacto: el primer error no queda detras del header (${vp.nombre} ${vp.width}x${vp.height})`, async ({
       page,
     }) => {
       const { od } = await abrirFicha(page, vp);

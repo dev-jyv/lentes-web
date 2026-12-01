@@ -97,9 +97,7 @@ test.describe("Autenticacion", () => {
     }
   }
 
-  // BUG: las pestanas "Iniciar sesión" / "Soy nuevo" deberian medir >= 44 px de alto — miden 40 px (h-10) en todos los anchos.
-  // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-  test.skip("A1 Login y registro: pestanas con >= 44 px de alto", async ({ page }) => {
+  test("A1 Login y registro: pestanas con >= 44 px de alto", async ({ page }) => {
     for (const ruta of ["/login", "/registro"]) {
       for (const { vp } of anchos) {
         await page.setViewportSize(vp);
@@ -113,9 +111,7 @@ test.describe("Autenticacion", () => {
     }
   });
 
-  // BUG: el enlace "¿Olvidaste tu contraseña?" deberia medir >= 40 px de alto — mide 20 px (solo el texto) en todos los anchos (HAL-07).
-  // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-  test.skip("A1 Login: enlace 'Olvidaste tu contrasena' con >= 40 px de alto (HAL-07)", async ({ page }) => {
+  test("A1 Login: enlace 'Olvidaste tu contrasena' con >= 40 px de alto (HAL-07)", async ({ page }) => {
     for (const { vp } of anchos) {
       await page.setViewportSize(vp);
       await page.goto("/login");
@@ -125,10 +121,7 @@ test.describe("Autenticacion", () => {
     }
   });
 
-  // BUG: el boton "Iniciar sesión" no deberia moverse al cargar Turnstile — baja 7 px porque el contenedor
-  // reserva 65 px (min-h-[65px]) y el widget ocupa 72 px (HAL-05).
-  // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-  test.skip("A1 Login: Turnstile no desplaza el boton al cargar", async ({ page }) => {
+  test("A1 Login: Turnstile no desplaza el boton al cargar", async ({ page }) => {
     // 1. (HAL-05) El boton de envio no cambia de posicion tras cargar el widget
     await page.setViewportSize(V3);
     await page.goto("/login");

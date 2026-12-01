@@ -157,9 +157,7 @@ test.describe("Carrito (drawer y /carrito)", () => {
   }
 
   for (const vp of viewports) {
-    // BUG: los botones Más/Menos de cantidad deben medir >= 44 px — la app los renderiza con size-10 (40 px).
-    // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-    test.skip(`K1 Drawer de carrito: botones de cantidad >= 44 px (${vp.nombre} ${vp.width}x${vp.height})`, async ({ page }) => {
+    test(`K1 Drawer de carrito: botones de cantidad >= 44 px (${vp.nombre} ${vp.width}x${vp.height})`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto(`/lentes/${slug}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

@@ -149,9 +149,7 @@ test.describe("Componentes globales (header, menu movil, mega menu, footer)", ()
     ).toBe(true);
   });
 
-  // BUG: al cruzar a 1024 px con el menu abierto, la hoja deberia cerrarse y liberar el fondo, con el header de escritorio usable — la hoja sigue abierta (modal), el body queda bloqueado y el header de escritorio queda inerte/oculto a la accesibilidad.
-  // Detectado por /test-healer el 2026-11-29. Quitar test.skip cuando se corrija.
-  test.skip("G2 Cruzar a 1024 con el menu abierto", async ({ page }) => {
+  test("G2 Cruzar a 1024 con el menu abierto", async ({ page }) => {
     // 2. Abrir en V3, rotar a V4 y luego a V6
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
