@@ -30,7 +30,8 @@ async function load(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load((await params).slug);
-  if (!p) return {};
+  // notFound() en la página no aplica el título de not-found.tsx: se fija aquí para la pestaña.
+  if (!p) return { title: t("notFound.metaTitle") };
   return {
     title: t("product.metaTitle", { name: p.name, brand: p.brand.name }),
     description: p.description ?? t("frames.metaDescription", { name: p.name, brand: p.brand.name }),

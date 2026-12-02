@@ -191,7 +191,7 @@ function CartSummary({ cart }: { cart: Cart }) {
 
 export function CartView({ variant = "page" }: { variant?: Variant }) {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useGetCart();
+  const { data, isLoading, isError, isFetching, refetch } = useGetCart();
   // 200 trae el carrito actualizado; ante 409 (sin existencias) u otro error se vuelve a consultar.
   const onSuccess = (res: { status: number }) =>
     res.status === 200
@@ -239,6 +239,17 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
 
   const drawer = variant === "drawer";
   if (isLoading) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
+  // Red caída o falla del servidor: no se pinta como carrito vacío, que haría creer que se perdió.
+  if (isError || (data && data.status >= 500)) {
+    return (
+      <div className={cn("space-y-4 text-center", drawer ? "px-5 py-12" : "py-10")}>
+        <p role="alert" className="text-muted-foreground">{t("cart.loadFailed")}</p>
+        <Button variant="outline" size="lg" className="h-11 px-5" disabled={isFetching} onClick={() => refetch()}>
+          {t("common.retry")}
+        </Button>
+      </div>
+    );
+  }
   const cart = data?.status === 200 ? data.data : undefined;
   if (!cart || cart.items.length === 0) {
     return (

@@ -242,10 +242,13 @@ export function RxSelector({ product }: { product: ProductDetail }) {
       confirmRef.current?.focus();
       return setError(t("rx.selector.confirmRequired"));
     }
-    const [odRes, osRes] = await Promise.all([
+    // Sin red, el mutator lanza: se trata como un fallo al agregar en lugar de dejar el envío sin aviso.
+    const variants = await Promise.all([
       getProductVariant(product.slug, toParams(v.od, v.base_curve, v.diameter)!),
       getProductVariant(product.slug, toParams(v.os, v.base_curve, v.diameter)!),
-    ]);
+    ]).catch(() => null);
+    if (!variants) return setError(t("frames.addFailed"));
+    const [odRes, osRes] = variants;
     if (odRes.status !== 200 || osRes.status !== 200) {
       return setError(t("rx.selector.someUnavailable"));
     }
@@ -263,14 +266,16 @@ export function RxSelector({ product }: { product: ProductDetail }) {
     const key = (l: (typeof lines)[number]) => `${l.variant_id}:${l.eye}:${l.quantity}`;
     for (const l of lines) {
       if (added.current.has(key(l))) continue;
-      const res = await addCartItem({ variant_id: l.variant_id, eye: l.eye, quantity: l.quantity });
-      if (res.status !== 201) {
-        await queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
-        return setError(
+      const res = await addCartItem({ variant_id: l.variant_id, eye: l.eye, quantity: l.quantity }).catch(() => null);
+      if (res?.status !== 201) {
+        setError(
           l.eye === "left" && added.current.has(key(lines[0]))
             ? t("rx.selector.partialAdded")
-            : res.status === 409 ? t("rx.selector.notEnoughStock") : t("frames.addFailed"),
+            : res?.status === 409 ? t("rx.selector.notEnoughStock") : t("frames.addFailed"),
         );
+        // Sin esperar: con la red caída, la recarga del carrito reintenta varias veces y retrasaría el aviso.
+        void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+        return;
       }
       added.current.add(key(l));
     }

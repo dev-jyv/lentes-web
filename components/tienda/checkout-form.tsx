@@ -295,10 +295,12 @@ export function CheckoutForm() {
     if (!addressId || rxMissing || paying) return;
     setPaying(true);
     setError(null);
-    const res = await createCheckout({ address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null });
-    if (res.status !== 201) {
+    // Sin red, el mutator lanza: se trata como error genérico para que el botón vuelva a quedar disponible.
+    const res = await createCheckout({ address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null })
+      .catch(() => null);
+    if (res?.status !== 201) {
       setPaying(false);
-      setError(checkoutMessage(res.status, (res.data as { detail?: string } | undefined)?.detail));
+      setError(checkoutMessage(res?.status ?? 0, (res?.data as { detail?: string } | undefined)?.detail));
       return queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
     }
     // El pago ocurre en Mercado Pago; regresamos a /checkout/resultado.

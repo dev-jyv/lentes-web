@@ -196,6 +196,7 @@
     "framePlusLenses": "Armazón {{frame}} + micas {{lenses}}",
     "changeFrameOptions": "Cambiar color o micas",
     "empty": "Tu carrito está vacío.",
+    "loadFailed": "No pudimos cargar tu carrito. Revisa tu conexión e intenta de nuevo.",
     "frameUnavailable": "Este armazón, sus micas o su tratamiento ya no están disponibles: quítalo y elige de nuevo.",
     "onlyLeft": "Solo quedan {{count}} en existencia.",
     "onDemand": "Bajo pedido: la entrega puede tardar más.",
