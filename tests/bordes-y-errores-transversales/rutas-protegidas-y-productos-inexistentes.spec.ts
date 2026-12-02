@@ -35,9 +35,7 @@ test.describe("Bordes y errores transversales", () => {
     await expect(page.getByRole("main")).toContainText("Tu carrito está vacío.");
   });
 
-  // BUG: el título de la pestaña en un producto inexistente debe indicar "Página no encontrada" — la app muestra el título por defecto de la tienda ("Pupila · Armazones y lentes de contacto").
-  // Detectado por /test-healer el 2026-11-27. Quitar test.skip cuando se corrija.
-  test.skip("Título de producto inexistente indica página no encontrada", async ({ page }) => {
+  test("Título de producto inexistente indica página no encontrada", async ({ page }) => {
     for (const ruta of ["/lentes/slug-inexistente", "/armazones/slug-inexistente"]) {
       await page.goto(ruta);
       await expect(page).toHaveTitle(/Página no encontrada/);

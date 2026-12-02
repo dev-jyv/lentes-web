@@ -96,9 +96,7 @@ test.describe("Checkout con sesion: ampliaciones", () => {
     expect(getCalls()).toBe(6);
   });
 
-  // BUG: tras una red caida (route.abort) el test espera que la pagina siga viva, el boton "Pagar con Mercado Pago" se reactive y aparezca un aviso — pay() en checkout-form.tsx hace await createCheckout() sin try/catch, el mutator lanza y el boton se queda en "Redirigiendo…" sin aviso.
-  // Detectado por /test-healer el 2026-11-27. Quitar test.skip cuando se corrija.
-  test.skip("Red caida al pagar (route.abort) permite reintentar (negativo)", async ({ page }) => {
+  test("Red caida al pagar (route.abort) permite reintentar (negativo)", async ({ page }) => {
     test.skip((await listAddresses()).length === 0, "La cuenta de prueba no tiene direcciones guardadas");
     await emptyCart();
     await addFrame(FRAME!);

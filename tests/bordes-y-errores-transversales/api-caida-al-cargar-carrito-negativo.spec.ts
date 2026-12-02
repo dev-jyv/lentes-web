@@ -13,9 +13,7 @@ async function abortarCarrito(page: Page) {
 }
 
 test.describe("Bordes y errores transversales", () => {
-  // BUG: /carrito debe mostrar un error o botón "Reintentar" cuando GET /cart falla por red — CartView solo mira `data?.status === 200` y pinta "Tu carrito está vacío." sin error ni reintento.
-  // Detectado por /test-healer el 2026-11-27. Quitar test.skip cuando se corrija.
-  test.skip("API caida al cargar carrito (negativo): pagina /carrito", async ({ page }) => {
+  test("API caida al cargar carrito (negativo): pagina /carrito", async ({ page }) => {
     // 1. Anónimo. Abortar GET /cart y POST /cart/items con route.abort.
     await abortarCarrito(page);
 
@@ -28,9 +26,7 @@ test.describe("Bordes y errores transversales", () => {
     await expect(main).not.toBeEmpty();
   });
 
-  // BUG: el drawer debe mostrar un error o botón "Reintentar" cuando GET /cart falla por red — la app lo pinta como carrito vacío (solo se trata `status === 200` como éxito), sin error ni reintento.
-  // Detectado por /test-healer el 2026-11-27. Quitar test.skip cuando se corrija.
-  test.skip("API caida al cargar carrito (negativo): drawer", async ({ page }) => {
+  test("API caida al cargar carrito (negativo): drawer", async ({ page }) => {
     await abortarCarrito(page);
 
     // --- Drawer del carrito: mismo comportamiento ---
@@ -44,9 +40,7 @@ test.describe("Bordes y errores transversales", () => {
     }
   });
 
-  // BUG: la ficha debe mostrar el aviso "No pudimos agregar al carrito" cuando POST /cart/items falla por red — rx-selector.tsx llama a `addCartItem` sin catch, el mutator lanza y no se llama a setError, así que no hay aviso.
-  // Detectado por /test-healer el 2026-11-27. Quitar test.skip cuando se corrija.
-  test.skip("API caida al cargar carrito (negativo): ficha", async ({ page }) => {
+  test("API caida al cargar carrito (negativo): ficha", async ({ page }) => {
     const lensSlug = process.env.E2E_LENS_SLUG;
     test.skip(!lensSlug, "Falta E2E_LENS_SLUG");
 
