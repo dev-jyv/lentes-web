@@ -9,11 +9,6 @@ import { expect, test } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("Resultado de pago y pedido", () => {
-  // BUG: la API debe aceptar X-Order-Token en el preflight CORS — solo acepta "Authorization, Content-Type, X-Cart-Token",
-  // el navegador bloquea GET /v1/guest/orders/{id} y la página muestra "No pudimos cargar tu pedido.".
-  // Corregido en lentes-api PR #30. test.fail() sigue ejecutándolo: cuando la corrección llegue a producción
-  // el test pasará, Playwright lo marcará como inesperado y habrá que quitar esta línea.
-  test.fail();
   test("Pedido de invitado contra la API real: el navegador puede mandar X-Order-Token", async ({ page }) => {
     const id = randomUUID();
     const ruta = `/guest/orders/${id}`;
