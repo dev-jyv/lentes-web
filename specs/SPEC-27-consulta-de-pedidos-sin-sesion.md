@@ -1,6 +1,6 @@
 # SPEC 27 — Consulta de pedidos sin sesión
 
-> **Status:** Approved
+> **Status:** Implemented — lentes-web 9193ec3, lentes-api 26b270c
 > **Depends on:** SPEC 22, SPEC 24, SPEC 25
 > **Date:** 2026-12-02
 > **Objective:** Permitir que cualquier persona abra su pedido, sea de invitado o de una cuenta, con el folio y el correo o el teléfono de la compra, sin iniciar sesión.
