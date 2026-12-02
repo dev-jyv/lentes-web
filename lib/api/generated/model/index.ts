@@ -135,6 +135,8 @@ export * from './mercadoPagoWebhookParams';
 export * from './mergeFavorites200';
 export * from './order';
 export * from './orderItem';
+export * from './orderLookupInput';
+export * from './orderLookupResult';
 export * from './orderStatus';
 export * from './orderSummary';
 export * from './orderUpdate';

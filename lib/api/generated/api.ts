@@ -113,6 +113,8 @@ import type {
   MercadoPagoWebhookParams,
   MergeFavorites200,
   Order,
+  OrderLookupInput,
+  OrderLookupResult,
   OrderUpdate,
   PostalCode,
   Prescription,
@@ -3494,6 +3496,136 @@ export const useCreateGuestPrescriptionUploadUrl = <TError = ProblemResponse,
       return useMutation(getCreateGuestPrescriptionUploadUrlMutationOptions(options), queryClient);
     }
 
+export type lookupOrderResponse200 = {
+  data: OrderLookupResult
+  status: 200
+}
+
+export type lookupOrderResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type lookupOrderResponse403 = {
+  data: ProblemResponse
+  status: 403
+}
+
+export type lookupOrderResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type lookupOrderResponse429 = {
+  data: ProblemResponse
+  status: 429
+}
+
+export type lookupOrderResponse502 = {
+  data: ProblemResponse
+  status: 502
+}
+
+export type lookupOrderResponse503 = {
+  data: ProblemResponse
+  status: 503
+}
+
+export type lookupOrderResponseSuccess = (lookupOrderResponse200) & {
+  headers: Headers;
+};
+export type lookupOrderResponseError = (lookupOrderResponse400 | lookupOrderResponse403 | lookupOrderResponse404 | lookupOrderResponse429 | lookupOrderResponse502 | lookupOrderResponse503) & {
+  headers: Headers;
+};
+
+export type lookupOrderResponse = (lookupOrderResponseSuccess | lookupOrderResponseError)
+
+export const getLookupOrderUrl = () => {
+
+
+
+
+  return `/v1/orders/lookup`
+}
+
+/**
+ * Sirve para pedidos de invitado y de cuenta. Exige un token de Turnstile y exactamente uno de `email` o `phone`.
+ * El correo se compara sin mayúsculas con el del invitado o el de la cuenta; el teléfono, por sus últimos 10 dígitos,
+ * con el del invitado o el de la dirección de envío. Si coincide devuelve `order_token` para
+ * `GET /v1/guest/orders/{id}`. `400` sin correo ni teléfono o con los dos. `403` CAPTCHA rechazado. `404` genérico si
+ * el folio no existe, el dato no coincide o el pedido se entregó hace más de 90 días. `429` más de 5 consultas por IP
+ * en una hora (cuentan todas). `503` si faltan `TURNSTILE_SECRET_KEY` u `ORDER_TOKEN_SECRET`.
+ * @summary Busca un pedido por folio y correo o teléfono, sin sesión (SPEC 27 de lentes-web)
+ */
+export const lookupOrder = async (orderLookupInput: OrderLookupInput, options?: Parameters<typeof apiFetch>[1]): Promise<lookupOrderResponse> => {
+
+  return apiFetch<lookupOrderResponse>(getLookupOrderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderLookupInput)
+  }
+);}
+
+
+
+
+
+export const getLookupOrderMutationKey = () => ['lookupOrder'] as const;
+
+export const getLookupOrderMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupOrder>>, TError,LookupOrderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof lookupOrder>>, TError,LookupOrderMutationVariables, TContext> => {
+
+const mutationKey = getLookupOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof lookupOrder>>, LookupOrderMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  lookupOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LookupOrderMutationResult = NonNullable<Awaited<ReturnType<typeof lookupOrder>>>
+    export type LookupOrderMutationBody = OrderLookupInput
+    export type LookupOrderMutationError = ProblemResponse
+    export type LookupOrderMutationVariables = {data: OrderLookupInput}
+
+    /**
+ * Sirve para pedidos de invitado y de cuenta. Exige un token de Turnstile y exactamente uno de `email` o `phone`.
+ * El correo se compara sin mayúsculas con el del invitado o el de la cuenta; el teléfono, por sus últimos 10 dígitos,
+ * con el del invitado o el de la dirección de envío. Si coincide devuelve `order_token` para
+ * `GET /v1/guest/orders/{id}`. `400` sin correo ni teléfono o con los dos. `403` CAPTCHA rechazado. `404` genérico si
+ * el folio no existe, el dato no coincide o el pedido se entregó hace más de 90 días. `429` más de 5 consultas por IP
+ * en una hora (cuentan todas). `503` si faltan `TURNSTILE_SECRET_KEY` u `ORDER_TOKEN_SECRET`.
+ * @summary Busca un pedido por folio y correo o teléfono, sin sesión (SPEC 27 de lentes-web)
+ */
+export const useLookupOrder = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupOrder>>, TError,LookupOrderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof lookupOrder>>,
+        TError,
+        LookupOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLookupOrderMutationOptions(options), queryClient);
+    }
+
 export type getGuestOrderResponse200 = {
   data: Order
   status: 200
@@ -3522,9 +3654,10 @@ export const getGetGuestOrderUrl = (id: string,) => {
 }
 
 /**
- * `X-Order-Token` es el `order_token` del checkout (también va en los correos). Sirve hasta 90 días después de la
+ * `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+ * `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
  * entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
- * @summary Pedido de invitado con su enlace privado
+ * @summary Pedido con su enlace privado (invitado o cuenta)
  */
 export const getGuestOrder = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getGuestOrderResponse> => {
 
@@ -3571,9 +3704,10 @@ export type GetGuestOrderQueryError = ProblemResponse
 
 
 /**
- * `X-Order-Token` es el `order_token` del checkout (también va en los correos). Sirve hasta 90 días después de la
+ * `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+ * `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
  * entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
- * @summary Pedido de invitado con su enlace privado
+ * @summary Pedido con su enlace privado (invitado o cuenta)
  */
 export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ProblemResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>> & Pick<
@@ -3586,9 +3720,10 @@ export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * `X-Order-Token` es el `order_token` del checkout (también va en los correos). Sirve hasta 90 días después de la
+ * `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+ * `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
  * entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
- * @summary Pedido de invitado con su enlace privado
+ * @summary Pedido con su enlace privado (invitado o cuenta)
  */
 export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ProblemResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>> & Pick<
@@ -3601,18 +3736,20 @@ export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * `X-Order-Token` es el `order_token` del checkout (también va en los correos). Sirve hasta 90 días después de la
+ * `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+ * `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
  * entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
- * @summary Pedido de invitado con su enlace privado
+ * @summary Pedido con su enlace privado (invitado o cuenta)
  */
 export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ProblemResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * `X-Order-Token` es el `order_token` del checkout (también va en los correos). Sirve hasta 90 días después de la
+ * `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+ * `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
  * entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
- * @summary Pedido de invitado con su enlace privado
+ * @summary Pedido con su enlace privado (invitado o cuenta)
  */
 export function useGetGuestOrder<TData = Awaited<ReturnType<typeof getGuestOrder>>, TError = ProblemResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestOrder>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}

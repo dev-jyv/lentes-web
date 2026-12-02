@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { ArrowLeft, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { OrderView } from "@/components/cuenta/order-detail";
@@ -64,5 +64,15 @@ export function GuestOrder({ id, token }: { id: string; token: string }) {
       </Link>
     </section>
   );
-  return <OrderView order={order} back={back} guest aside={signup} />;
+  // Pedido de una cuenta abierto con su enlace o con la consulta (SPEC 27): se invita a iniciar sesión, no a registrarse.
+  const login = (
+    <section aria-labelledby="account-login" className="space-y-3 rounded-2xl border border-blue/40 bg-blue-soft p-5">
+      <h2 id="account-login" className="flex items-center gap-2 text-lg"><LogIn className="size-5 text-blue" aria-hidden="true" />{t("guestOrder.accountTitle")}</h2>
+      <p className="text-sm">{t("guestOrder.accountBody")}</p>
+      <Link href="/login?next=%2Fcuenta%2Fpedidos" className={buttonVariants({ size: "lg", className: "h-11 w-full" })}>
+        {t("guestOrder.accountCta")}
+      </Link>
+    </section>
+  );
+  return <OrderView order={order} back={back} guest aside={order.has_account ? login : signup} />;
 }
