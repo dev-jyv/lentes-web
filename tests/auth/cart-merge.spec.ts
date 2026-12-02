@@ -18,6 +18,15 @@ test("al iniciar sesión, el carrito anónimo pasa a la cuenta", async ({ page, 
   const { session } = await signInTestUser();
   await page.route("**/auth/v1/token?grant_type=password", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session) }));
+  // Con site key, el formulario no envía nada sin token de Turnstile: el script de Cloudflare se simula y entrega
+  // un token falso de inmediato (Supabase no lo valida porque la respuesta del token ya está simulada).
+  await page.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({
+    status: 200, contentType: "application/javascript",
+    body: `window.turnstile = {
+      render: function (_el, opts) { setTimeout(function () { opts.callback("e2e-fake-token"); }, 0); return "e2e-widget"; },
+      reset: function () {}, remove: function () {}
+    };`,
+  }));
 
   await page.goto("/login?next=%2Fcuenta");
   const form = page.getByRole("main");

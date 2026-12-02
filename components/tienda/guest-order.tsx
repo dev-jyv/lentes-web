@@ -50,7 +50,7 @@ export function GuestOrder({ id, token }: { id: string; token: string }) {
       <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-dashed p-8 text-center">
         <h1 className="font-display text-2xl">{t("guestOrder.notFound")}</h1>
         <p className="text-sm text-muted-foreground">{t("guestOrder.notFoundBody")}</p>
-        <Link href="/" className={buttonVariants({ size: "lg", className: "px-5" })}>{t("guestOrder.back")}</Link>
+        <Link href="/" className={buttonVariants({ size: "lg", className: "h-11 px-5" })}>{t("guestOrder.back")}</Link>
       </div>
     );
   }

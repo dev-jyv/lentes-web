@@ -13,6 +13,13 @@
     "title": "Algo salió mal",
     "body": "Ya fue reportado. Recarga la página e intenta de nuevo."
   },
+  "notFound": {
+    "metaTitle": "Página no encontrada",
+    "eyebrow": "Error 404",
+    "title": "No encontramos esta página",
+    "body": "Puede que el enlace esté mal escrito o que el producto ya no esté disponible.",
+    "home": "Ir al inicio"
+  },
   "auth": {
     "login": {
       "title": "Iniciar sesión",
@@ -27,6 +34,7 @@
     },
     "register": {
       "title": "Crear cuenta",
+      "heading": "Crea tu cuenta",
       "failed": "No se pudo crear la cuenta. Intenta de nuevo.",
       "checkEmail": "Revisa tu correo para confirmar tu cuenta.",
       "fullName": "Nombre completo",
@@ -364,7 +372,8 @@
     "choose": "Elegir",
     "close": "Cerrar",
     "home": "Inicio",
-    "breadcrumbs": "Ruta de navegación"
+    "breadcrumbs": "Ruta de navegación",
+    "skipToContent": "Saltar al contenido"
   },
   "lenses": {
     "metaTitle": "Catálogo de lentes de contacto",
@@ -650,6 +659,7 @@
       "saveFailed": "No pudimos guardar tu receta.",
       "kind": "Tipo de receta",
       "file": "Foto o PDF de tu receta (máx. 10 MB)",
+      "fileHelp": "Formatos: JPG, PNG, WebP o PDF.",
       "rightEye": "Ojo derecho (OD)",
       "leftEye": "Ojo izquierdo (OI)",
       "sphere": "Esfera",

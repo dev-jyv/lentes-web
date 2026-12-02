@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { FileText, Heart, LayoutGrid, MapPin, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "@/components/auth/auth-forms";
 import { t } from "@/lib/i18n";
 
@@ -24,17 +24,46 @@ export function AccountNav({ name }: { name: string }) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
 
+  // Bordes con contenido oculto: se difuminan para indicar que la barra se desliza (solo móvil).
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const updateEdges = () => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const start = nav.scrollLeft > 1;
+    const end = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+  };
+
   // En móvil la barra se desliza: la sección activa queda a la vista al cargar. Solo se mueve la barra, no la página.
   useEffect(() => {
     const nav = navRef.current;
     const active = nav?.querySelector<HTMLElement>("[aria-current=page]");
     if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.clientWidth) / 2;
+    updateEdges();
   }, [pathname]);
+
+  useEffect(() => {
+    window.addEventListener("resize", updateEdges);
+    return () => window.removeEventListener("resize", updateEdges);
+  }, []);
+
+  const fade = "black calc(100% - 2.5rem), transparent";
+  const mask = edges.start && edges.end
+    ? `linear-gradient(to right, transparent, black 2.5rem, ${fade})`
+    : edges.end ? `linear-gradient(to right, ${fade})`
+    : edges.start ? "linear-gradient(to right, transparent, black 2.5rem)"
+    : undefined;
 
   return (
     <aside className="lg:sticky lg:top-36 lg:h-fit">
       <p className="mb-4 hidden font-display text-xl lg:block">{t("account.hello", { name })}</p>
-      <nav ref={navRef} aria-label={t("account.navLabel")} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0">
+      <nav
+        ref={navRef}
+        aria-label={t("account.navLabel")}
+        onScroll={updateEdges}
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+        className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0 lg:[mask-image:none]!"
+      >
         <ul className="flex gap-2 lg:flex-col lg:gap-1">
           {accountSections.map(({ href, icon: Icon, label }) => {
             const active = isActive(pathname, href);

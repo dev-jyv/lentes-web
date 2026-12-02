@@ -14,7 +14,10 @@ export default async function ResultPage({
       {external_reference ? (
         <OrderStatus orderId={external_reference} />
       ) : (
-        <p>{t("checkout.result.noInfo")}</p>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold">{t("checkout.result.metaTitle")}</h1>
+          <p className="text-muted-foreground">{t("checkout.result.noInfo")}</p>
+        </div>
       )}
     </div>
   );

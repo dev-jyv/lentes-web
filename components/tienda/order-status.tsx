@@ -24,7 +24,7 @@ export function OrderStatus({ orderId }: { orderId: string }) {
   });
 
   if (isLoading) return <p className="text-muted-foreground">{t("orderStatus.checking")}</p>;
-  if (data?.status !== 200) return <p>{t("orderStatus.notFound")}</p>;
+  if (data?.status !== 200) return <h1 className="text-2xl font-semibold">{t("orderStatus.notFound")}</h1>;
   const o = data.data;
   const paid = ["paid", "preparing", "shipped", "delivered"].includes(o.status);
   const failed = ["cancelled", "refunded", "expired"].includes(o.status);
@@ -40,9 +40,9 @@ export function OrderStatus({ orderId }: { orderId: string }) {
           </span>
         </div>
       )}
-      <h2 className="text-2xl font-semibold">
+      <h1 className="text-2xl font-semibold">
         {paid ? t("orderStatus.thanks") : failed ? t("orderStatus.failed") : t("orderStatus.confirming")}
-      </h2>
+      </h1>
       <p>{t("orderStatus.order")} <strong className="optic">{orderFolio(o.number)}</strong> · {formatMxn(o.total_cents)}</p>
       {o.items.some((i) => i.category === "frame") && (
         <ul className="space-y-1 text-sm">

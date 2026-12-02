@@ -58,11 +58,13 @@ const ORPHAN_FULL = "max-sm:[&>*:last-child:nth-child(odd)]:col-span-2";
 
 function PhotoTile({ item, photo, sizes, className = "" }: { item: Item; photo: Photo; sizes: string; className?: string }) {
   return (
-    <Link href={item.href} className={`group relative block overflow-hidden rounded-2xl bg-navy ${className}`}>
+    <Link href={item.href} className={`group @container relative block overflow-hidden rounded-2xl bg-navy ${className}`}>
       <Image src={photo.src} alt={photo.alt} fill unoptimized sizes={sizes} className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
       <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-navy/85 to-transparent" />
-      <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 p-5 font-display text-2xl font-extrabold text-white">
-        {item.label} <ArrowRight className="size-6" aria-hidden="true" />
+      {/* En celdas angostas (3 columnas de 600 a 767 px) la etiqueta baja de tamaño y la flecha puede bajar de renglón
+          para que "Tórico (astigmatismo)" no se corte. */}
+      <span className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-x-2 p-4 font-display text-xl font-extrabold text-white @[15rem]:p-5 @[15rem]:text-2xl">
+        <span className="min-w-0 wrap-anywhere">{item.label}</span> <ArrowRight className="size-6" aria-hidden="true" />
       </span>
     </Link>
   );
@@ -79,7 +81,7 @@ function ColorBlock({ item, index, size = "medium", className = "" }: { item: It
       href={item.href}
       className={`flex items-end justify-between gap-2 rounded-2xl p-5 font-display transition-opacity hover:opacity-90 ${BLOCK_SIZES[size]} ${BLOCK_COLORS[index % BLOCK_COLORS.length]} ${className}`}
     >
-      {item.label} <ArrowRight className="size-5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 wrap-anywhere">{item.label}</span> <ArrowRight className="size-5 shrink-0" aria-hidden="true" />
     </Link>
   );
 }

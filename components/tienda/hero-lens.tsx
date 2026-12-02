@@ -27,7 +27,7 @@ export function HeroLens() {
       </div>
       <ul className="optic mt-4 flex flex-wrap justify-center gap-2 text-xs" aria-label={t("home.lens.sampleLabel")}>
         {[t("home.lens.samplePower"), t("home.lens.sampleBaseCurve"), t("home.lens.sampleDiameter")].map((t) => (
-          <li key={t} className="rounded-full border bg-card px-3 py-1">{t}</li>
+          <li key={t} className="rounded-full border bg-card px-3 py-1 text-card-foreground">{t}</li>
         ))}
       </ul>
     </div>

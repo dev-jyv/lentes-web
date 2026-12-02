@@ -53,9 +53,9 @@ function OrderCard({ o }: { o: OrderSummary }) {
         <p className="font-display text-xl">{formatMxn(o.total_cents)}</p>
       </div>
       <div className="flex flex-wrap gap-2 px-5 pb-4">
-        <Link href={`/cuenta/pedidos/${o.id}`} className={buttonVariants({ size: "lg", className: "px-4" })}>{t("orders.viewDetail")}</Link>
+        <Link href={`/cuenta/pedidos/${o.id}`} className={buttonVariants({ size: "lg", className: "h-11 px-4" })}>{t("orders.viewDetail")}</Link>
         {canReorder(o.status) && o.reorderable && (
-          <Link href={`/recompra/${o.id}`} className={buttonVariants({ variant: "outline", size: "lg", className: "px-4" })}>{t("orders.reorder")}</Link>
+          <Link href={`/recompra/${o.id}`} className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 px-4" })}>{t("orders.reorder")}</Link>
         )}
       </div>
     </li>

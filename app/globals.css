@@ -187,6 +187,12 @@
   }
   html {
     @apply font-sans;
+    /* El header es sticky: el foco (p. ej. el primer campo con error) y los anclajes se desplazan por debajo de él
+       y no detrás. Cubre el header de celular y tableta (~121 px) y el de escritorio (top-36 de los paneles). */
+    scroll-padding-top: 8rem;
+    @variant lg {
+      scroll-padding-top: 9rem;
+    }
   }
   h1, h2, h3 {
     font-family: var(--font-display);

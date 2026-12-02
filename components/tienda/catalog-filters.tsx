@@ -21,23 +21,28 @@ function href(base: string, params: FilterParams, key: string, value?: string) {
   return qs ? `${base}?${qs}` : base;
 }
 
+// En móvil cada grupo es una sola fila (título y chips con scroll horizontal) para que los filtros no llenen la primera
+// pantalla; desde md vuelve a ser la lista vertical de la barra lateral. En ambos casos cada opción mide 40 px de alto
+// (objetivo táctil).
+const optionBase =
+  "inline-flex min-h-10 items-center rounded-full border px-4 whitespace-nowrap md:rounded-none md:border-0 md:px-0 md:whitespace-normal";
+const optionActive = `${optionBase} border-primary bg-primary/10 font-semibold text-primary md:bg-transparent`;
+const optionIdle = `${optionBase} text-muted-foreground hover:text-foreground`;
+
 function Group({ group, base, params }: { group: FilterGroup; base: string; params: FilterParams }) {
   const { title, name, options } = group;
   return (
-    <div className="space-y-2">
-      <h3 className="optic text-[11px] font-medium tracking-widest text-muted-foreground uppercase">{title}</h3>
-      <ul className="space-y-1 text-sm">
-        <li>
-          <Link href={href(base, params, name)} className={!params[name] ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground"}>
+    <div className="flex min-w-0 items-center gap-3 md:block md:space-y-2">
+      <h3 className="optic w-20 shrink-0 text-[11px] font-medium tracking-widest text-muted-foreground uppercase md:w-auto">{title}</h3>
+      <ul className="flex min-w-0 gap-2 overflow-x-auto text-sm [scrollbar-width:none] md:block md:overflow-visible [&::-webkit-scrollbar]:hidden">
+        <li className="shrink-0">
+          <Link href={href(base, params, name)} className={!params[name] ? optionActive : optionIdle}>
             {t("catalog.all")}
           </Link>
         </li>
         {options.filter((o) => !o.chipOnly).map((o) => (
-          <li key={o.value}>
-            <Link
-              href={href(base, params, name, o.value)}
-              className={params[name] === o.value ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground"}
-            >
+          <li key={o.value} className="shrink-0">
+            <Link href={href(base, params, name, o.value)} className={params[name] === o.value ? optionActive : optionIdle}>
               {o.label}
             </Link>
           </li>
@@ -51,7 +56,7 @@ export function CatalogFilters({
   base, params, groups,
 }: { base: string; params: FilterParams; groups: FilterGroup[] }) {
   return (
-    <aside aria-label={t("catalog.filtersLabel")} className="space-y-6 md:sticky md:top-28 md:self-start">
+    <aside aria-label={t("catalog.filtersLabel")} className="min-w-0 space-y-2 md:sticky md:top-28 md:max-h-[calc(100dvh-8rem)] md:space-y-6 md:self-start md:overflow-y-auto">
       {groups.filter((g) => !g.chipOnly && g.options.some((o) => !o.chipOnly)).map((g) => <Group key={g.name} group={g} base={base} params={params} />)}
     </aside>
   );

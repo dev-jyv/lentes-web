@@ -82,6 +82,7 @@ function Panel({ item }: { item: NavItem }) {
                 {column.links.map((link) => (
                   <li key={link.href}>
                     <NavigationMenu.Link
+                      closeOnClick
                       render={<Link href={link.href} onClick={onClick(column.title, link.label)} title={link.label} />}
                       className={`${linkClass} py-1.5`}
                     >
@@ -92,6 +93,7 @@ function Panel({ item }: { item: NavItem }) {
                 {index === 0 && (
                   <li>
                     <NavigationMenu.Link
+                      closeOnClick
                       render={<Link href={item.href} onClick={onClick("todos", item.label)} />}
                       className={`${linkClass} py-1.5 font-semibold whitespace-normal`}
                     >
@@ -108,6 +110,7 @@ function Panel({ item }: { item: NavItem }) {
             {item.cards.map((card) => (
               <li key={`${card.href}-${card.label}`}>
                 <NavigationMenu.Link
+                  closeOnClick
                   render={<Link href={card.href} onClick={onClick("tarjetas", card.label)} title={card.label} />}
                   className="group relative flex h-44 w-32 items-end justify-center overflow-hidden rounded-2xl bg-muted p-3 shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 2xl:h-56 2xl:w-40"
                 >

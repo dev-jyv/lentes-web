@@ -2,7 +2,7 @@
 
 import { ChevronDown, Menu } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { track } from "@/lib/analytics";
 import type { NavItem } from "@/lib/navigation";
@@ -20,6 +20,18 @@ function Chevron({ className }: { className: string }) {
 // Menú lateral para pantallas menores a 1024 px. El Sheet devuelve el foco al botón al cerrarse.
 export function MobileMenu({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
+  // Al pasar a escritorio (rotar la tableta, agrandar la ventana) el botón se oculta: se cierra la hoja para no dejar
+  // el fondo bloqueado ni el header de escritorio inerte.
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const close = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    close();
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [open]);
   const go = (menu: string, column: string, value: string) => () => {
     track("nav_click", { menu, column, value });
     setOpen(false);

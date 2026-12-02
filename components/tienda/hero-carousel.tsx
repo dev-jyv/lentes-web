@@ -88,7 +88,7 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
           <button type="button" onClick={() => goTo(active + 1)} aria-label={t("carousel.next")} className={`${arrowClass} right-4 lg:right-7`}>
             <ChevronRight className="size-6" aria-hidden="true" />
           </button>
-          <div className="absolute inset-x-0 bottom-20 flex items-center justify-center gap-1 md:bottom-10">
+          <div className="absolute inset-x-0 bottom-16 flex items-center justify-center md:bottom-10">
             {slides.map((_, i) => (
               <button
                 key={i}
@@ -96,7 +96,7 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
                 onClick={() => goTo(i)}
                 aria-label={t("carousel.goTo", { position: i + 1 })}
                 aria-current={i === active ? "true" : undefined}
-                className="group grid size-6 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="group grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <span className={`block size-2.5 rounded-full transition-colors ${i === active ? "bg-white" : "bg-white/45 group-hover:bg-white/75"}`} />
               </button>
@@ -105,7 +105,7 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setPaused((p) => !p)}
               aria-label={paused ? t("carousel.resume") : t("carousel.pause")}
-              className="ml-1 grid size-6 place-items-center rounded-full text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
+              className="grid size-11 place-items-center rounded-full text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
             >
               {paused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
             </button>
