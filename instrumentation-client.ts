@@ -1,12 +1,17 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
 import { env } from "@/lib/env";
+import { redactDeep } from "@/lib/redact";
 
 // Todo opcional: sin DSN/clave no se inicializa (desarrollo local).
 if (env.sentryDsn) {
   Sentry.init({
     dsn: env.sentryDsn,
     tracesSampleRate: 0.1,
+    // El token del pedido de invitado (?t=) viaja en la URL: se filtra de errores, transacciones y migas.
+    beforeSend: (event) => redactDeep(event),
+    beforeSendTransaction: (event) => redactDeep(event),
+    beforeBreadcrumb: (crumb) => redactDeep(crumb),
   });
 }
 
@@ -18,6 +23,8 @@ if (env.posthogKey) {
     // Receta y direcciones son datos personales/de salud: nunca se graban.
     // Además, las secciones sensibles llevan la clase `ph-no-capture`.
     session_recording: { maskAllInputs: true },
+    // El token del pedido de invitado (?t=) va en la URL de la página y del referrer: se filtra de todo evento.
+    before_send: (event) => (event ? redactDeep(event) : event),
   });
 }
 

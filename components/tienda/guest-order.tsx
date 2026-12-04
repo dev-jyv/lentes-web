@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { OrderView } from "@/components/cuenta/order-detail";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +12,37 @@ import { clearGuestDraft, readGuestDraft } from "@/lib/guest-checkout";
 import { orderProgress } from "@/lib/order";
 import { t } from "@/lib/i18n";
 
-export function GuestOrder({ id, token }: { id: string; token: string }) {
+// El token llega en ?t= (correo, vuelta de Mercado Pago o consulta de pedido). Se guarda en la pestaña y se quita de la
+// barra de direcciones para que no quede en el historial ni llegue a PostHog/Sentry; al recargar se lee de la pestaña.
+const tokenKey = (id: string) => `guest-order-token:${id}`;
+
+const noSubscribe = () => () => {};
+
+function useOrderToken(id: string, fromUrl: string) {
+  // En el servidor (y al hidratar) no hay pestaña que leer: null significa "todavía no se sabe".
+  const stored = useSyncExternalStore(noSubscribe, () => {
+    try {
+      return sessionStorage.getItem(tokenKey(id)) ?? "";
+    } catch {
+      return ""; // Sin sessionStorage (modo privado estricto) el enlace sirve, solo no sobrevive a recargar.
+    }
+  }, () => null);
+  useEffect(() => {
+    if (!fromUrl) return;
+    try {
+      sessionStorage.setItem(tokenKey(id), fromUrl);
+    } catch {
+      // Ver arriba.
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("t");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [id, fromUrl]);
+  return { token: fromUrl || stored || "", ready: !!fromUrl || stored !== null };
+}
+
+export function GuestOrder({ id, token: tokenFromUrl }: { id: string; token: string }) {
+  const { token, ready } = useOrderToken(id, tokenFromUrl);
   const query = useQuery({
     queryKey: ["guest-order", id, token],
     queryFn: () => getGuestOrder(id, { headers: { "X-Order-Token": token } }),
@@ -34,7 +64,7 @@ export function GuestOrder({ id, token }: { id: string; token: string }) {
     </Link>
   );
 
-  if (token && query.isLoading) {
+  if (!ready || (token && query.isLoading)) {
     return <div className="space-y-4"><Skeleton className="h-10 w-64" /><Skeleton className="h-20 w-full rounded-2xl" /><Skeleton className="h-64 w-full rounded-2xl" /></div>;
   }
   if (token && query.isError) {

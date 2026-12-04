@@ -68,7 +68,10 @@ test.describe("Consulta de pedidos sin sesión", () => {
     await contacto.fill("  Ana@Correo.mx ");
     await consultar.click();
 
-    await expect(page).toHaveURL(`/pedido/${ORDER_ID}?t=${TOKEN}`);
+    await expect(page.getByRole("heading", { level: 1, name: /Pedido LC-000123/ })).toBeVisible();
+    // El token sale de la barra de direcciones (no llega a PostHog/Sentry) y la pestaña lo recuerda al recargar.
+    await expect(page).toHaveURL(`/pedido/${ORDER_ID}`);
+    await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: /Pedido LC-000123/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Inicia sesión para ver todos tus pedidos" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Iniciar sesión" }).last()).toHaveAttribute("href", "/login?next=%2Fcuenta%2Fpedidos");

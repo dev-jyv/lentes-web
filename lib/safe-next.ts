@@ -1,6 +1,7 @@
-// Solo rutas internas: evita open redirect vía ?next=
+// Solo rutas internas: evita open redirect vía ?next=. Mismas reglas que isInternalHref: el navegador trata
+// "/\evil.com" y "/<TAB>/evil.com" como "//evil.com", otro origen.
 export function safeNext(value: string | null | undefined, fallback = "/cuenta") {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+  return isInternalHref(value) ? value : fallback;
 }
 
 // Enlaces de contenido administrable (banners): solo rutas internas, sin otro origen ni caracteres de control.

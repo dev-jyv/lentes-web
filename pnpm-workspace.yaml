@@ -9,3 +9,5 @@ allowBuilds:
 # Parches de seguridad transitivos (GHSA de glob/minimatch). @opennextjs/cloudflare pide glob ^13; quitar cuando suba a ^14.
 overrides:
   "glob@<14.0.2": ^14.0.2
+  # GHSA-hrxw-jjj6-2g2j: dompurify llega al navegador vía posthog-js. Quitar cuando posthog-js pida >=3.5.0.
+  "dompurify@<3.5.0": ^3.5.0
