@@ -20,6 +20,7 @@ export function SiteFooter() {
           <Link href="/marcas" className={linkClass}>{t("brands.title")}</Link>
           <Link href="/cuenta/recetas" className={linkClass}>{t("nav.myPrescription")}</Link>
           <Link href="/cuenta" className={linkClass}>{t("account.title")}</Link>
+          <Link href="/pedido" className={linkClass}>{t("footer.orderLookup")}</Link>
           <Link href="/cambios-y-devoluciones" className={linkClass}>{t("returns.title")}</Link>
           {LEGAL_REVIEWED && (
             <>

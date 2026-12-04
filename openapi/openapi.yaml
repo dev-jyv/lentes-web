@@ -708,12 +708,47 @@ paths:
           $ref: "#/components/responses/Problem"
         "502":
           $ref: "#/components/responses/Problem"
+  /v1/orders/lookup:
+    post:
+      operationId: lookupOrder
+      summary: Busca un pedido por folio y correo o teléfono, sin sesión (SPEC 27 de lentes-web)
+      description: |
+        Sirve para pedidos de invitado y de cuenta. Exige un token de Turnstile y exactamente uno de `email` o `phone`.
+        El correo se compara sin mayúsculas con el del invitado o el de la cuenta; el teléfono, por sus últimos 10 dígitos,
+        con el del invitado o el de la dirección de envío. Si coincide devuelve `order_token` para
+        `GET /v1/guest/orders/{id}`. `400` sin correo ni teléfono o con los dos. `403` CAPTCHA rechazado. `404` genérico si
+        el folio no existe, el dato no coincide o el pedido se entregó hace más de 90 días. `429` más de 5 consultas por IP
+        en una hora (cuentan todas). `503` si faltan `TURNSTILE_SECRET_KEY` u `ORDER_TOKEN_SECRET`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderLookupInput" }
+      responses:
+        "200":
+          description: Pedido encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderLookupResult" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "502":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
   /v1/guest/orders/{id}:
     get:
       operationId: getGuestOrder
-      summary: Pedido de invitado con su enlace privado
+      summary: Pedido con su enlace privado (invitado o cuenta)
       description: |
-        `X-Order-Token` es el `order_token` del checkout (también va en los correos). Sirve hasta 90 días después de la
+        `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+        `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
         entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
       parameters:
         - name: id
@@ -2829,6 +2864,20 @@ components:
         total_cents: { type: integer, format: int64 }
         init_point: { type: string, format: uri }
         order_token: { type: string, description: "HMAC del id del pedido; la API no lo guarda" }
+    OrderLookupInput:
+      type: object
+      required: [number, captcha_token]
+      properties:
+        number: { type: integer, format: int64, minimum: 1, description: "Folio sin el prefijo LC-" }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        phone: { type: string, pattern: "^[0-9]{10}$", nullable: true }
+        captcha_token: { type: string, maxLength: 2048 }
+    OrderLookupResult:
+      type: object
+      required: [order_id, order_token]
+      properties:
+        order_id: { type: string, format: uuid }
+        order_token: { type: string, description: "Para X-Order-Token de GET /v1/guest/orders/{id}" }
     CheckoutResult:
       type: object
       required: [order_id, number, total_cents, init_point]
@@ -2883,8 +2932,9 @@ components:
         tracking_number: { type: string, nullable: true }
     Order:
       type: object
-      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items]
+      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items, has_account]
       properties:
+        has_account: { type: boolean, description: "true si el pedido es de una cuenta (SPEC 27 de lentes-web)" }
         shipping_address:
           allOf: [{ $ref: "#/components/schemas/ShippingAddress" }]
           description: Copia de la dirección de envío congelada en el pedido, con sus referencias (SPEC 25 de lentes-web).
