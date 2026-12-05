@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
 import { env } from "@/lib/env";
-import { redactDeep } from "@/lib/redact";
+import { redactDeep, redactUrl } from "@/lib/redact";
 
 // Todo opcional: sin DSN/clave no se inicializa (desarrollo local).
 if (env.sentryDsn) {
@@ -24,7 +24,8 @@ if (env.posthogKey) {
     respect_dnt: true,
     // Receta y direcciones son datos personales/de salud: nunca se graban.
     // Además, las secciones sensibles llevan la clase `ph-no-capture`.
-    session_recording: { maskAllInputs: true },
+    // Si el proyecto activa la captura de red en las grabaciones, las URLs se filtran igual que en los eventos.
+    session_recording: { maskAllInputs: true, maskCapturedNetworkRequestFn: (req) => ({ ...req, name: redactUrl(req.name) }) },
     // PostHog guarda la URL de llegada en su cookie y la manda a /flags sin pasar por before_send:
     // el token (?t=) y el correo (?email=) se enmascaran desde la propia librería.
     mask_personal_data_properties: true,
