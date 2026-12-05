@@ -44,7 +44,7 @@ test.describe("Resultado de pago y pedido", () => {
     // Aparece "Crea tu cuenta para seguir tus pedidos" que abre /registro con correo prellenado
     await expect(page.getByRole("heading", { name: "Crea tu cuenta para seguir tus pedidos" })).toBeVisible();
     const cta = page.getByRole("link", { name: "Crear mi cuenta" });
-    await expect(cta).toHaveAttribute("href", `/registro?email=${encodeURIComponent(EMAIL)}`);
+    await expect(cta).toHaveAttribute("href", "/registro");
 
     // Página con ph-no-capture y robots noindex; el token no sale en el título
     await expect(page.locator(".ph-no-capture")).toBeVisible();
@@ -52,6 +52,7 @@ test.describe("Resultado de pago y pedido", () => {
     expect(await page.title()).not.toContain(TOKEN);
 
     await cta.click();
-    await expect(page).toHaveURL(new RegExp(`/registro\\?email=${encodeURIComponent(EMAIL).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+    // El correo no viaja en la URL: se prellena desde la pestaña (SPEC 25, req. 10).
+    await expect(page).toHaveURL(/\/registro$/);
   });
 });

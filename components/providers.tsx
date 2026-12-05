@@ -9,6 +9,7 @@ import { getGetCartQueryKey, mergeCart } from "@/lib/api/generated/api";
 import type { PublicCatalogs } from "@/lib/api/generated/model";
 import { clearCartToken, getCartToken } from "@/lib/cart-token";
 import { env } from "@/lib/env";
+import { clearOrderTokens } from "@/lib/guest-checkout";
 import { createClient } from "@/lib/supabase/client";
 
 let merging = false;
@@ -34,7 +35,16 @@ export function Providers({ catalogs, children }: { catalogs: PublicCatalogs | n
   );
   useEffect(() => {
     if (!env.supabaseUrl) return;
-    const { data } = createClient().auth.onAuthStateChange((event) => {
+    let current: string | null | undefined;
+    const { data } = createClient().auth.onAuthStateChange((event, session) => {
+      // Al cerrar sesión o cambiar de cuenta se descartan los datos de la cuenta anterior: la caché (las llaves de
+      // /v1/me y /v1/cart no llevan el usuario) y los pedidos que la pestaña abrió con su enlace privado.
+      const user = session?.user.id ?? null;
+      if (current !== undefined && user !== current) {
+        client.clear();
+        clearOrderTokens();
+      }
+      current = user;
       // Diferido: llamar a Supabase dentro del callback puede bloquear su candado de sesión.
       if (event === "SIGNED_IN") setTimeout(() => mergeAnonymousCart(client), 0);
     });

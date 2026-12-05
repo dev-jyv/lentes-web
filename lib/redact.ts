@@ -1,9 +1,13 @@
-// El enlace privado del pedido de invitado lleva su token en ?t= (SPEC 25 y 27). Quien lo tenga ve nombre, dirección y
-// graduación, así que nunca debe salir hacia PostHog ni Sentry: se reemplaza en cualquier texto del evento.
-const ORDER_TOKEN = /([?&])t=[^&#\s"'<>]*/g;
+// Parámetros de URL que nunca deben salir hacia PostHog ni Sentry (URLs de página, de fetch y de spans):
+// - t: token del enlace privado del pedido (SPEC 25 y 27); quien lo tenga ve nombre, dirección y graduación.
+// - email: correo de contacto (SPEC 25, req. 10).
+// - sphere…diameter: graduación de la consulta de variantes (/v1/products/{slug}/variant), dato de salud.
+// - X-Amz-*: firma de las URLs prefirmadas de R2 para subir recetas.
+// Ancla también al inicio: Sentry manda `url.query` sin el `?` inicial ("t=…&_rsc=…").
+const SENSITIVE_PARAMS = /(^|[?&])(t|email|sphere|cylinder|axis|addition|dominance|base_curve|diameter|x-amz-[a-z-]+)=[^&#\s"'<>]*/gi;
 
 export function redactUrl(value: string): string {
-  return value.replace(ORDER_TOKEN, "$1t=[filtrado]");
+  return value.replace(SENSITIVE_PARAMS, "$1$2=[filtrado]");
 }
 
 // Recorre el evento (objetos y arreglos simples) y filtra el token en cada texto. Muta y devuelve el mismo valor.
