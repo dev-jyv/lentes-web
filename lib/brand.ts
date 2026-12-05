@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 
-// "Pupila" es un nombre de trabajo (brand book, oct 2026). Cambiarlo en messages/es-MX.json lo cambia en todo el sitio.
+// "Blinka" es el nombre de la óptica. Se define en messages/es-MX.json; cambiarlo ahí lo cambia en todo el sitio.
 export const BRAND = {
   name: t("brand.name"),
   wordmark: t("brand.wordmark"),

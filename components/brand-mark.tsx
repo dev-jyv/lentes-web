@@ -1,6 +1,6 @@
 import { BRAND } from "@/lib/brand";
 
-// Pupila: lente (borde verde azulado), iris ámbar y pupila de tinta con un destello.
+// Símbolo de Blinka: lente (borde verde azulado), iris ámbar y pupila de tinta con un destello.
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={className} fill="none">

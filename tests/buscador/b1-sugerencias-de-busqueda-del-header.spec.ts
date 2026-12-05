@@ -158,7 +158,7 @@ test.describe("Buscador", () => {
       // Clic fuera cierra el panel
       await input.fill(SIN_COINCIDENCIAS);
       await expect(panel).toBeVisible();
-      await page.getByRole("link", { name: "Pupila, inicio" }).evaluate((el) => (el as HTMLElement).focus());
+      await page.getByRole("link", { name: "Blinka, inicio" }).evaluate((el) => (el as HTMLElement).focus());
       await expect(input).toHaveAttribute("aria-expanded", "false");
       await expect(panel).toBeHidden();
     });

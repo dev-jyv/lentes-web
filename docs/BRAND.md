@@ -1,7 +1,8 @@
-# Sistema visual (brand book "Pupila", oct 2026)
+# Sistema visual de Blinka (brand book, oct 2026)
 
-Fuente: brand book compartido como artifact (`claude.ai/artifact/7tXv281yj6tx4mVQE9pWgt`). **"Pupila" es un nombre de trabajo:** vive en
-`lib/brand.ts`; cambiarlo ahí lo cambia en cabecera, pie, título y metadatos.
+Fuente: brand book compartido como artifact (`claude.ai/artifact/7tXv281yj6tx4mVQE9pWgt`), creado con el nombre de trabajo "Pupila".
+**La óptica se llama "Blinka":** el nombre vive en `messages/es-MX.json` y se lee con `lib/brand.ts`; cambiarlo ahí lo cambia en
+cabecera, pie, título y metadatos. Paleta, tipografía y símbolo no cambian con el nombre.
 
 ## Implementado
 

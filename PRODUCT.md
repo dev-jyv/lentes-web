@@ -17,13 +17,13 @@ Ninguna categoría manda sobre la otra en la tienda.
 
 ## Product Purpose
 
-Pupila es una óptica en línea para México (interfaz en español `es-MX`, precios en MXN) que vende armazones y lentes de contacto con graduación. Existe para que comprar lentes con receta en línea cueste menos, sin renunciar a que un profesional revise la receta.
+Blinka es una óptica en línea para México (interfaz en español `es-MX`, precios en MXN) que vende armazones y lentes de contacto con graduación. Existe para que comprar lentes con receta en línea cueste menos, sin renunciar a que un profesional revise la receta.
 
 Éxito: el cliente completa la compra con la graduación correcta y vuelve a la tienda para reponer.
 
 ## Positioning
 
-La razón para elegir Pupila es el precio. La revisión de cada receta por un optometrista titulado es lo que hace confiable esa compra.
+La razón para elegir Blinka es el precio. La revisión de cada receta por un optometrista titulado es lo que hace confiable esa compra.
 
 Abierto: el repositorio no contiene datos que sostengan una comparación de precios con ópticas físicas u otras tiendas, ni está definido cómo se formula esta promesa. No publicar una afirmación comparativa, un porcentaje de ahorro o un descuento sin esos datos.
 
@@ -46,7 +46,7 @@ Abierto: el repositorio no contiene datos que sostengan una comparación de prec
 
 ## Brand Commitments
 
-- "Pupila" es un nombre de trabajo y puede cambiar; se toma de `messages/es-MX.json` y `lib/brand.ts`, nunca escrito a mano.
+- El nombre de la óptica es "Blinka"; se toma de `messages/es-MX.json` y `lib/brand.ts`, nunca escrito a mano.
 - El sistema visual vigente está en `docs/BRAND.md`.
 - La referencia de lenguaje visual del storefront es GlassesUSA, según `CLAUDE.md`, conservando marca propia y sin copiar sus logos, imágenes ni promesas comerciales.
 
