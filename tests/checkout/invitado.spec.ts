@@ -99,8 +99,10 @@ test.describe("con armazón (sin receta)", () => {
     await expect(page.getByRole("heading", { name: /Pedido/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Envío a" })).toContainText("Portón negro");
     const cta = page.getByRole("link", { name: "Crear mi cuenta" });
-    await expect(cta).toHaveAttribute("href", "/registro?email=invitada%40correo.mx");
+    // El correo pasa al registro por la pestaña, nunca por la URL (no debe llegar a PostHog ni a Sentry).
+    await expect(cta).toHaveAttribute("href", "/registro");
     await cta.click();
+    await expect(page).toHaveURL(/\/registro$/);
     await expect(page.getByLabel("Correo*")).toHaveValue("invitada@correo.mx");
   });
 

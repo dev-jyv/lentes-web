@@ -1,6 +1,7 @@
 // El enlace privado del pedido de invitado lleva su token en ?t= (SPEC 25 y 27). Quien lo tenga ve nombre, dirección y
 // graduación, así que nunca debe salir hacia PostHog ni Sentry: se reemplaza en cualquier texto del evento.
-const ORDER_TOKEN = /([?&])t=[^&#\s"'<>]*/g;
+// Ancla también al inicio: Sentry manda `url.query` sin el `?` inicial ("t=…&_rsc=…").
+const ORDER_TOKEN = /(^|[?&])t=[^&#\s"'<>]*/g;
 
 export function redactUrl(value: string): string {
   return value.replace(ORDER_TOKEN, "$1t=[filtrado]");

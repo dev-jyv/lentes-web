@@ -62,7 +62,8 @@ function Field({
           aria-labelledby={`${id}-label ${id}-trigger`} aria-describedby={error ? `${id}-error` : undefined}>
           <SelectValue placeholder={t("common.choose")} className={optical ? "optic" : undefined} />
         </SelectTrigger>
-        <SelectContent>
+        {/* El popup va en un portal, fuera del ph-no-capture del formulario: lleva el suyo. */}
+        <SelectContent className="ph-no-capture">
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value} className={optical ? "optic" : undefined}>{o.label}</SelectItem>
           ))}

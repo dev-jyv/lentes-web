@@ -11,6 +11,8 @@ if (env.sentryDsn) {
     // El token del pedido de invitado (?t=) viaja en la URL: se filtra de errores, transacciones y migas.
     beforeSend: (event) => redactDeep(event),
     beforeSendTransaction: (event) => redactDeep(event),
+    // Sentry 11 manda los spans en streaming y ahí no corre beforeSendTransaction: se filtran aparte.
+    beforeSendSpan: (span) => redactDeep(span),
     beforeBreadcrumb: (crumb) => redactDeep(crumb),
   });
 }
@@ -23,6 +25,10 @@ if (env.posthogKey) {
     // Receta y direcciones son datos personales/de salud: nunca se graban.
     // Además, las secciones sensibles llevan la clase `ph-no-capture`.
     session_recording: { maskAllInputs: true },
+    // PostHog guarda la URL de llegada en su cookie y la manda a /flags sin pasar por before_send:
+    // el token (?t=) y el correo (?email=) se enmascaran desde la propia librería.
+    mask_personal_data_properties: true,
+    custom_personal_data_properties: ["t", "email"],
     // El token del pedido de invitado (?t=) va en la URL de la página y del referrer: se filtra de todo evento.
     before_send: (event) => (event ? redactDeep(event) : event),
   });

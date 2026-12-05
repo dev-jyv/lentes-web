@@ -6,7 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { CircleCheck, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { env } from "@/lib/env";
 import { LEGAL_REVIEWED } from "@/lib/legal";
 import { passwordStrength } from "@/lib/password-strength";
 import { safeNext } from "@/lib/safe-next";
+import { takeSignupEmail } from "@/lib/guest-checkout";
 import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/rich";
@@ -185,7 +186,7 @@ function StrengthMeter({ value }: { value: string }) {
 }
 
 // `email` prellena el correo, p. ej. tras comprar como invitado (SPEC 25).
-export function RegisterForm({ next, email: initialEmail }: { next?: string; email?: string }) {
+export function RegisterForm({ next }: { next?: string }) {
   const router = useRouter();
   const id = useId();
   // Destino tras confirmar el correo; sin `next` se conserva el de antes (/cuenta).
@@ -193,7 +194,7 @@ export function RegisterForm({ next, email: initialEmail }: { next?: string; ema
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const turnstile = useTurnstile();
-  const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(z.object({
       full_name: z.string().trim().min(2, t("validation.required")),
       email,
@@ -201,9 +202,14 @@ export function RegisterForm({ next, email: initialEmail }: { next?: string; ema
       phone,
       marketing_opt_in: z.boolean(),
     })),
-    defaultValues: { full_name: "", email: initialEmail ?? "", password: "", phone: "", marketing_opt_in: false },
+    defaultValues: { full_name: "", email: "", password: "", phone: "", marketing_opt_in: false },
   });
   const pw = useWatch({ control, name: "password" });
+  // Tras una compra de invitado, el correo llega por la pestaña (nunca por la URL) y se usa una sola vez.
+  useEffect(() => {
+    const saved = takeSignupEmail();
+    if (saved) setValue("email", saved.slice(0, 254));
+  }, [setValue]);
 
   return (
     <div className="space-y-4">

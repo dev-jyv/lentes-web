@@ -8,13 +8,13 @@ import { OrderView } from "@/components/cuenta/order-detail";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getGuestOrder } from "@/lib/api/generated/api";
-import { clearGuestDraft, readGuestDraft } from "@/lib/guest-checkout";
+import { clearGuestDraft, ORDER_TOKEN_PREFIX, readGuestDraft, saveSignupEmail } from "@/lib/guest-checkout";
 import { orderProgress } from "@/lib/order";
 import { t } from "@/lib/i18n";
 
 // El token llega en ?t= (correo, vuelta de Mercado Pago o consulta de pedido). Se guarda en la pestaña y se quita de la
 // barra de direcciones para que no quede en el historial ni llegue a PostHog/Sentry; al recargar se lee de la pestaña.
-const tokenKey = (id: string) => `guest-order-token:${id}`;
+const tokenKey = (id: string) => `${ORDER_TOKEN_PREFIX}${id}`;
 
 const noSubscribe = () => () => {};
 
@@ -53,10 +53,13 @@ export function GuestOrder({ id, token: tokenFromUrl }: { id: string; token: str
   const [email] = useState(() => readGuestDraft().contact?.email);
   const order = query.data?.status === 200 ? query.data.data : undefined;
   const paid = !!order && (order.paid_at != null || orderProgress(order.status) !== null);
-  // Pagado el pedido, el borrador de la pestaña (contacto y dirección) ya no hace falta.
+  // Pagado el pedido, el borrador de la pestaña (contacto y dirección) ya no hace falta; el correo pasa al registro
+  // por la pestaña, nunca por la URL.
   useEffect(() => {
-    if (paid) clearGuestDraft();
-  }, [paid]);
+    if (!paid) return;
+    if (email) saveSignupEmail(email);
+    clearGuestDraft();
+  }, [paid, email]);
 
   const back = (
     <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-blue underline-offset-4 hover:underline">
@@ -89,7 +92,7 @@ export function GuestOrder({ id, token: tokenFromUrl }: { id: string; token: str
     <section aria-labelledby="guest-signup" className="space-y-3 rounded-2xl border border-blue/40 bg-blue-soft p-5">
       <h2 id="guest-signup" className="flex items-center gap-2 text-lg"><UserPlus className="size-5 text-blue" aria-hidden="true" />{t("guestOrder.createAccountTitle")}</h2>
       <p className="text-sm">{t("guestOrder.createAccountBody")}</p>
-      <Link href={email ? `/registro?email=${encodeURIComponent(email)}` : "/registro"} className={buttonVariants({ size: "lg", className: "h-11 w-full" })}>
+      <Link href="/registro" className={buttonVariants({ size: "lg", className: "h-11 w-full" })}>
         {t("guestOrder.createAccountCta")}
       </Link>
     </section>

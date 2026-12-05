@@ -16,7 +16,7 @@ const tabClass = "h-11 flex-1 rounded-full px-3 text-sm font-medium text-muted-f
 const panelClass = "rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 // /login y /registro son la misma página: la URL decide la pestaña y cambiar de pestaña cambia la URL.
-export function AuthTabs({ initial, next, email }: { initial: Tab; next?: string; email?: string }) {
+export function AuthTabs({ initial, next }: { initial: Tab; next?: string }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initial);
   // Un `next` inválido se descarta al cambiar de pestaña.
@@ -32,7 +32,7 @@ export function AuthTabs({ initial, next, email }: { initial: Tab; next?: string
         <Tabs.Tab value="register" className={tabClass}>{t("auth.tabs.register")}</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="login" className={panelClass}><LoginForm next={next} /></Tabs.Panel>
-      <Tabs.Panel value="register" className={panelClass}><RegisterForm next={next} email={email} /></Tabs.Panel>
+      <Tabs.Panel value="register" className={panelClass}><RegisterForm next={next} /></Tabs.Panel>
     </Tabs.Root>
   );
 }
