@@ -19,7 +19,7 @@ type Backup = { cart: CartItem[]; defaultAddressId: string | null; me: Customer 
 
 function need(name: string): string {
   const v = process.env[name];
-  if (!v) throw new Error(`Define ${name} en .env o .env.local`);
+  if (!v) throw new Error(`Define ${name} en .env.e2e o .env.local`);
   return v;
 }
 
@@ -31,7 +31,7 @@ const apiUrl = () => need("NEXT_PUBLIC_API_URL").replace(/\/$/, "");
 // Devuelve el access token para lentes-api y las cookies de sesión de @supabase/ssr para el navegador.
 export async function signInTestUser(linkType: "magiclink" | "recovery" = "magiclink") {
   const user = process.env.APP_USER;
-  if (!user) throw new Error("Define APP_USER en .env");
+  if (!user) throw new Error("Define APP_USER en .env.e2e");
   const url = need("NEXT_PUBLIC_SUPABASE_URL");
   const jar = new Map<string, string>();
   const supabase = createServerClient(url, need("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), {
@@ -42,7 +42,7 @@ export async function signInTestUser(linkType: "magiclink" | "recovery" = "magic
   });
 
   const secret = process.env.SUPABASE_SECRET_KEY;
-  if (linkType === "recovery" && !secret) throw new Error("El enlace de recuperación requiere SUPABASE_SECRET_KEY en .env");
+  if (linkType === "recovery" && !secret) throw new Error("El enlace de recuperación requiere SUPABASE_SECRET_KEY en .env.e2e");
   if (secret) {
     const res = await fetch(`${url}/auth/v1/admin/generate_link`, {
       method: "POST",
@@ -56,7 +56,7 @@ export async function signInTestUser(linkType: "magiclink" | "recovery" = "magic
     if (error) throw new Error(`Supabase rechazó el enlace de prueba: ${error.message}`);
   } else {
     const password = process.env.APP_PASSWORD;
-    if (!password) throw new Error("Define SUPABASE_SECRET_KEY, o APP_PASSWORD, en .env");
+    if (!password) throw new Error("Define SUPABASE_SECRET_KEY, o APP_PASSWORD, en .env.e2e");
     const { error } = await supabase.auth.signInWithPassword({ email: user, password });
     if (error) throw new Error(`Supabase rechazó el login de prueba: ${error.message}`);
   }
