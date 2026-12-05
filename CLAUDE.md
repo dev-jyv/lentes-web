@@ -27,7 +27,7 @@ pnpm test:e2e               # Playwright E2E (SPEC 20); one file: pnpm test:e2e 
 There are no unit tests. CI runs `lint`, `typecheck` and `build`; the E2E suite is local only.
 
 E2E notes (`playwright.config.ts`, `tests/`):
-- Needs `.env` with `APP_USER`, `APP_PASSWORD`, `E2E_FRAME_SLUG` and `E2E_LENS_SLUG` (see `.env.example`), plus the app's `.env.local`.
+- Needs `.env.e2e` with `APP_USER`, `APP_PASSWORD`, `E2E_FRAME_SLUG` and `E2E_LENS_SLUG` (see `.env.e2e.example`), plus the app's `.env.local`. Only `playwright.config.ts` loads `.env.e2e`. Never put test credentials in `.env` or `.env.local`: `pnpm deploy` (OpenNext) bundles every key of those files into the production Worker.
 - It runs against the deployed API (today production) with a real account. The `setup` project backs up the cart, the default address and the profile to `playwright/.auth/backup.json`; the `teardown` project restores them. Never delete that file while it exists: it is the only copy of the account's cart.
 - `POST /v1/checkout` is always intercepted, so the suite creates no orders. Test addresses use the `E2E ` prefix and are deleted.
 - The API only allows CORS from `http://localhost:3000`, so the suite needs that port. If `next dev` exits on its upgrade notice, start `pnpm dev` yourself; Playwright reuses it.
