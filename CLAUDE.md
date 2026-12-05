@@ -82,7 +82,7 @@ Static UI text lives in `messages/es-MX.json` and is read through i18next, the s
 ### UI and brand
 
 - Components in `components/ui` are shadcn (`base-nova` style, on `@base-ui/react`). Tailwind v4 is configured in `app/globals.css`, with no JS config. Brand tokens live there too.
-- The brand name "Pupila" is a working name, set in `messages/es-MX.json`. Use `BRAND` from `lib/brand.ts` or the `{{brand}}` message variable rather than hardcoding it.
+- The brand name is "Blinka", the optical store's name, set in `messages/es-MX.json`. Use `BRAND` from `lib/brand.ts` or the `{{brand}}` message variable rather than hardcoding it.
 - Optical values (sphere, cylinder, axis, base curve, diameter) use the `.optic` class.
 - The storefront has two visual references. Keep our own brand (name, logo, fonts and tokens) in both, and never copy their logos, images or colors (such as EyeBuyDirect's gold).
 - https://www.eyebuydirect.com is the reference for the header, search, login, favorites and sign-up:

@@ -1,8 +1,8 @@
-# Plan de pruebas responsivas (tabletas y celulares) - Pupila
+# Plan de pruebas responsivas (tabletas y celulares) - Blinka
 
 ## Application Overview
 
-Plan E2E del comportamiento responsivo de toda la tienda Pupila (Next.js 16, es-MX, MXN) en celulares y tabletas. Complementa specs/pruebas-visuales-ui-ux.md (escritorio 1440 y celular 390, hallazgos HAL-01..HAL-14); aqui no se repiten sus escenarios, se referencian.
+Plan E2E del comportamiento responsivo de toda la tienda Blinka (Next.js 16, es-MX, MXN) en celulares y tabletas. Complementa specs/pruebas-visuales-ui-ux.md (escritorio 1440 y celular 390, hallazgos HAL-01..HAL-14); aqui no se repiten sus escenarios, se referencian.
 
 VIEWPORTS (V): V1 320x640 (borde), V2 360x740, V3 390x844, V4 844x390 (celular horizontal, isMobile+hasTouch), V5 768x1024 (tableta vertical), V6 1024x768 (tableta horizontal). Anchos de quiebre a probar ademas: 639/640, 767/768, 1023/1024 (alto 900). Usar isMobile y hasTouch en V1-V5 y V6.
 
@@ -391,7 +391,7 @@ CONVENCIONES: SESION = cuenta del seed (solo lectura: nunca modificar carrito, d
     - expect: Escenario C1 cubre la regresion.
   4. RSP-03 | cabecera | 768-1023 | Severidad: informativa (verificado). Tableta vertical (768) e incluso horizontal pequena (<1024) usan el menu hamburguesa y no el mega menu; a 1024 exacto aparece la barra de categorias. Una iPad Pro 11 horizontal (1194) usa el header de escritorio. Sugerencia: confirmar que el mega menu es usable por toque (no hover) en 1024; sin verificar.
     - expect: Escenario G1.
-  5. RSP-04 | /ruta-inexistente | todos | Severidad: informativa (verificado). El 404 global ya esta en espanol ('Pagina no encontrada | Pupila', HTTP 404) con estilo de marca, por lo que HAL-03 del plan visual esta corregido para la ruta global (app/not-found.tsx sin confirmar); 4 elementos tactiles <40 px a 360-1024 y 5 a 320. Las rutas /lentes/x, /armazones/x y /marcas/x no se reverificaron.
+  5. RSP-04 | /ruta-inexistente | todos | Severidad: informativa (verificado). El 404 global ya esta en espanol ('Pagina no encontrada | Blinka', HTTP 404) con estilo de marca, por lo que HAL-03 del plan visual esta corregido para la ruta global (app/not-found.tsx sin confirmar); 4 elementos tactiles <40 px a 360-1024 y 5 a 320. Las rutas /lentes/x, /armazones/x y /marcas/x no se reverificaron.
     - expect: Escenarios L1 y P4.
   6. RSP-05 | /login | 320 a 1024 | Severidad: media (verificado por conteo). 4 elementos interactivos <40 px de alto o ancho a 360-1024 y 5 a 320 (enlace de olvido, ojo de contrasena, pestanas, etc.); coincide con HAL-07 (aun no corregido). Sin identificar cuales exactamente.
     - expect: Escenario A1 los identifica.
