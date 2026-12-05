@@ -32,7 +32,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
     await expect.soft(main.getByText(/m[ií]nimo\s+8|8\s+caracteres/i), "requisito de longitud visible antes de escribir").toBeVisible();
 
     // Titulo de pestana especifico (no el generico del sitio)
-    // HAL-10: el <title> es el generico "Pupila - Armazones y lentes de contacto"
+    // HAL-10: el <title> es el generico "Blinka · Armazones y lentes de contacto"
     const sinAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     expect.soft(sinAcentos(await page.title()), "el titulo debe mencionar contraseña").toContain("contrasena");
 

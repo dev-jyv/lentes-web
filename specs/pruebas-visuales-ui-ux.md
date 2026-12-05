@@ -1,8 +1,8 @@
-# Plan de pruebas visuales y UI/UX - Pupila (lentes-web)
+# Plan de pruebas visuales y UI/UX - Blinka (lentes-web)
 
 ## Application Overview
 
-Plan de revision visual y de UI/UX de toda la tienda Pupila (Next.js 16, es-MX, MXN) en escritorio (1440x900) y movil (390x844). Convenciones: SESION = cuenta de pruebas del seed (nunca modificar carrito, direcciones, perfil, favoritos, recetas ni contrasena; no pagar ni enviar checkout); ANONIMO = contexto nuevo sin cookies ni storage (carrito anonimo). Cada escenario se revisa en ambos viewports salvo que se indique. Revisar siempre: scroll horizontal, texto cortado o encimado, alineacion/espaciado, imagenes rotas, textos sin traducir, formato de precio, jerarquia de encabezados, foco por teclado, contraste, objetivos tactiles (minimo ~40-44px), layout shift. No copiar datos personales (recetas, direcciones, correo) a reportes. La seccion final "Hallazgos observados" recoge lo visto realmente el 2026-11-26 (la sesion del navegador MCP se interrumpio varias veces, por eso algunos puntos estan marcados "sin verificar").
+Plan de revision visual y de UI/UX de toda la tienda Blinka (Next.js 16, es-MX, MXN) en escritorio (1440x900) y movil (390x844). Convenciones: SESION = cuenta de pruebas del seed (nunca modificar carrito, direcciones, perfil, favoritos, recetas ni contrasena; no pagar ni enviar checkout); ANONIMO = contexto nuevo sin cookies ni storage (carrito anonimo). Cada escenario se revisa en ambos viewports salvo que se indique. Revisar siempre: scroll horizontal, texto cortado o encimado, alineacion/espaciado, imagenes rotas, textos sin traducir, formato de precio, jerarquia de encabezados, foco por teclado, contraste, objetivos tactiles (minimo ~40-44px), layout shift. No copiar datos personales (recetas, direcciones, correo) a reportes. La seccion final "Hallazgos observados" recoge lo visto realmente el 2026-11-26 (la sesion del navegador MCP se interrumpio varias veces, por eso algunos puntos estan marcados "sin verificar").
 
 ## Test Scenarios
 
@@ -367,7 +367,7 @@ Plan de revision visual y de UI/UX de toda la tienda Pupila (Next.js 16, es-MX, 
     - expect: Verificado por captura.
   9. HAL-09 | /armazones/[slug] y /lentes/[slug] | escritorio | El boton de favoritos (corazon) en la ficha esta aislado bajo el titulo, sin texto visible, y deja un hueco vertical grande; la imagen del armazon queda pequena con caja blanca dentro de un recuadro azul claro. En la ficha de armazon la columna derecha queda vacia bajo el boton Elegir micas. | Severidad: baja | Sugerencia: mover el favorito junto al titulo/precio, usar object-contain sin fondo blanco, completar la columna con detalles del producto.
     - expect: Verificado por captura.
-  10. HAL-10 | /cuenta/contrasena | escritorio | El titulo de pestana es el generico 'Pupila - Armazones y lentes de contacto' y no uno propio; /checkout/resultado no tiene h1 en el estado inicial. | Severidad: baja | Sugerencia: metadata y h1 por pagina.
+  10. HAL-10 | /cuenta/contrasena | escritorio | El titulo de pestana es el generico 'Blinka - Armazones y lentes de contacto' y no uno propio; /checkout/resultado no tiene h1 en el estado inicial. | Severidad: baja | Sugerencia: metadata y h1 por pagina.
     - expect: Verificado.
   11. HAL-11 | /cuenta, /cuenta/perfil, /cuenta/direcciones, /cuenta/pedidos | movil 390 | La navegacion lateral se convierte en una fila horizontal de pestanas que se extiende mas alla del ancho (elementos li con right > 390); no genera scroll horizontal de pagina, pero sin sugerencia visual de scroll. | Severidad: baja | Sugerencia: indicar el desborde con degradado o hacer que la pestana activa se centre.
     - expect: Verificado por medicion; aspecto visual sin captura.
