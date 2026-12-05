@@ -147,9 +147,6 @@ test.describe("Consulta de pedidos sin sesión", () => {
   // El token de Turnstile simulado no pasa la verificación real, así que se espera 403; si esta IP ya agotó sus
   // 5 consultas de la hora, 429. No se puede llegar al 404 genérico sin un token real.
   test("contra la API real la consulta llega y la rechaza el CAPTCHA", async ({ page }) => {
-    // Pendiente de despliegue: POST /v1/orders/lookup llega con lentes-api feature/order-lookup. Cuando esté en
-    // producción el test pasará, Playwright lo marcará como inesperado y habrá que quitar esta línea.
-    test.fail(true, "POST /v1/orders/lookup todavía no está desplegado");
     const estados: number[] = [];
     const fallidas: string[] = [];
     page.on("response", (r) => { if (r.url().includes("/v1/orders/lookup") && r.request().method() === "POST") estados.push(r.status()); });
