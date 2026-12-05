@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Variables de prueba en .env y las NEXT_PUBLIC_* de la app en .env.local; ninguna sobrescribe el entorno.
-for (const file of [".env", ".env.local"]) {
+// Variables de prueba en .env.e2e y las NEXT_PUBLIC_* de la app en .env.local; ninguna sobrescribe el entorno.
+// .env.e2e no lo lee Next ni OpenNext: así las credenciales de prueba nunca terminan en el bundle del Worker.
+for (const file of [".env.e2e", ".env.local"]) {
   try {
     process.loadEnvFile(file);
   } catch {}

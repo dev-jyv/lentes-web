@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { FavoriteButton } from "@/components/tienda/favorite-button";
+import { ProductImage } from "@/components/tienda/product-image";
 import type { Product } from "@/lib/api/generated/model";
 import { imageSrc } from "@/lib/images";
 import { CatalogLabel } from "@/components/catalog-provider";
@@ -18,13 +18,7 @@ export function ProductCard({ product }: { product: Product }) {
       <Link href={productHref(product)} className="group block h-full">
         <Card className="h-full gap-0 overflow-hidden rounded-xl py-0 transition-all group-hover:-translate-y-0.5 group-hover:border-primary group-hover:shadow-md">
           <div className="relative aspect-square bg-secondary">
-            {src ? (
-              <Image src={src} alt={product.name} fill unoptimized className="object-contain p-4" />
-            ) : (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                {t("product.noImage")}
-              </div>
-            )}
+            <ProductImage src={src} alt={product.name} />
           </div>
           <CardContent className="space-y-2 p-4">
             <p className="text-xs text-muted-foreground">{product.brand.name}</p>

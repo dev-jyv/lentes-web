@@ -104,7 +104,7 @@ export function ProfileForm({ googleOnly }: { googleOnly: boolean }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border bg-card p-5 sm:p-6"><Form customer={customer} /></section>
+      <section className="rounded-2xl border bg-card p-5 sm:p-6"><Form key={customer.email} customer={customer} /></section>
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5 sm:p-6">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-full bg-blue-soft text-blue"><KeyRound className="size-5" aria-hidden="true" /></span>

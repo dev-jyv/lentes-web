@@ -14,6 +14,15 @@ const order = {
 };
 
 async function mockGuestApi(page: Page, sent: { body?: Record<string, unknown> }) {
+  // Turnstile simulado: con site key configurada el pago exige token, y el reto real no lo entrega en automatización.
+  // El script de Cloudflare se reemplaza por uno que entrega un token falso de inmediato (la API está simulada).
+  await page.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({
+    status: 200, contentType: "application/javascript",
+    body: `window.turnstile = {
+      render: function (_el, opts) { setTimeout(function () { opts.callback("e2e-fake-token"); }, 0); return "e2e-widget"; },
+      reset: function () {}, remove: function () {}
+    };`,
+  }));
   await page.route("**/v1/postal-codes/*", (r) => r.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ postal_code: "06600", state: "Ciudad de México", municipality: "Cuauhtémoc", city: "Ciudad de México",
@@ -90,8 +99,10 @@ test.describe("con armazón (sin receta)", () => {
     await expect(page.getByRole("heading", { name: /Pedido/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Envío a" })).toContainText("Portón negro");
     const cta = page.getByRole("link", { name: "Crear mi cuenta" });
-    await expect(cta).toHaveAttribute("href", "/registro?email=invitada%40correo.mx");
+    // El correo pasa al registro por la pestaña, nunca por la URL (no debe llegar a PostHog ni a Sentry).
+    await expect(cta).toHaveAttribute("href", "/registro");
     await cta.click();
+    await expect(page).toHaveURL(/\/registro$/);
     await expect(page.getByLabel("Correo*")).toHaveValue("invitada@correo.mx");
   });
 

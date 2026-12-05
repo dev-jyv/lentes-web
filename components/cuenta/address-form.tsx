@@ -201,10 +201,10 @@ export function AddressForm({
       )}
       {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <Button type="submit" size="lg" disabled={isSubmitting} className="px-5">
+        <Button type="submit" size="lg" disabled={isSubmitting} className="h-11 px-5">
           {isSubmitting ? t("common.loading") : (submitLabel ?? t("checkout.address.save"))}
         </Button>
-        {onCancel && <Button type="button" variant="outline" size="lg" onClick={onCancel}>{t("checkout.address.cancel")}</Button>}
+        {onCancel && <Button type="button" variant="outline" size="lg" className="h-11 px-5" onClick={onCancel}>{t("checkout.address.cancel")}</Button>}
       </div>
     </form>
   );

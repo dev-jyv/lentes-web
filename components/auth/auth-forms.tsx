@@ -6,7 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { CircleCheck, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { env } from "@/lib/env";
 import { LEGAL_REVIEWED } from "@/lib/legal";
 import { passwordStrength } from "@/lib/password-strength";
 import { safeNext } from "@/lib/safe-next";
+import { takeSignupEmail } from "@/lib/guest-checkout";
 import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/rich";
@@ -26,9 +27,11 @@ const password = z.string().min(8, t("validation.minPassword"));
 
 // Etiqueta flotante dentro del campo: sube al enfocar o escribir, sin fondo que tapar.
 export function FloatingField({
-  id, label, type = "text", error, autoComplete, reg, className,
+  id, label, type = "text", error, hint, autoComplete, reg, className,
 }: {
   id: string; label: string; type?: string; error?: string; autoComplete?: string;
+  // Requisito visible antes de escribir; el error lo sustituye cuando aparece.
+  hint?: string;
   reg: React.ComponentProps<"input">; className?: string;
 }) {
   const [shown, setShown] = useState(false);
@@ -37,7 +40,7 @@ export function FloatingField({
     <div className={cn("space-y-1", className)}>
       <div className="relative">
         <Input id={id} type={password && shown ? "text" : type} autoComplete={autoComplete} aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined} placeholder=" "
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} placeholder=" "
           className={cn("peer h-14 rounded-xl px-4 pt-5 pb-1.5 text-base md:text-base", password && "pr-12")} {...reg} />
         <Label htmlFor={id} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-normal text-muted-foreground transition-all peer-focus:top-4 peer-focus:text-xs peer-focus:text-primary peer-[:not(:placeholder-shown)]:top-4 peer-[:not(:placeholder-shown)]:text-xs">
           {label}
@@ -49,7 +52,11 @@ export function FloatingField({
           </button>
         )}
       </div>
-      {error && <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>}
+      {error ? (
+        <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>
+      ) : hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>
+      )}
     </div>
   );
 }
@@ -138,7 +145,7 @@ export function LoginForm({ next, onSuccess }: { next?: string; onSuccess?: () =
       <div className="space-y-2">
         <FloatingField id={`${id}password`} label={t("auth.password")} type="password" autoComplete="current-password"
           error={errors.password?.message} reg={register("password")} />
-        <Link href="/recuperar" className="block w-fit ml-auto text-sm font-medium text-primary hover:underline">{t("auth.forgotPassword")}</Link>
+        <Link href="/recuperar" className="-mt-2 -mb-2.5 ml-auto flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline">{t("auth.forgotPassword")}</Link>
       </div>
       {turnstile.widget}
       <Notice error={error} />
@@ -179,7 +186,7 @@ function StrengthMeter({ value }: { value: string }) {
 }
 
 // `email` prellena el correo, p. ej. tras comprar como invitado (SPEC 25).
-export function RegisterForm({ next, email: initialEmail }: { next?: string; email?: string }) {
+export function RegisterForm({ next }: { next?: string }) {
   const router = useRouter();
   const id = useId();
   // Destino tras confirmar el correo; sin `next` se conserva el de antes (/cuenta).
@@ -187,7 +194,7 @@ export function RegisterForm({ next, email: initialEmail }: { next?: string; ema
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const turnstile = useTurnstile();
-  const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(z.object({
       full_name: z.string().trim().min(2, t("validation.required")),
       email,
@@ -195,9 +202,14 @@ export function RegisterForm({ next, email: initialEmail }: { next?: string; ema
       phone,
       marketing_opt_in: z.boolean(),
     })),
-    defaultValues: { full_name: "", email: initialEmail ?? "", password: "", phone: "", marketing_opt_in: false },
+    defaultValues: { full_name: "", email: "", password: "", phone: "", marketing_opt_in: false },
   });
   const pw = useWatch({ control, name: "password" });
+  // Tras una compra de invitado, el correo llega por la pestaña (nunca por la URL) y se usa una sola vez.
+  useEffect(() => {
+    const saved = takeSignupEmail();
+    if (saved) setValue("email", saved.slice(0, 254));
+  }, [setValue]);
 
   return (
     <div className="space-y-4">
@@ -231,7 +243,8 @@ export function RegisterForm({ next, email: initialEmail }: { next?: string; ema
           error={errors.email?.message} reg={register("email")} />
         <div className="space-y-2">
           <FloatingField id={`${id}password`} label={t("auth.register.passwordRequired")} type="password"
-            autoComplete="new-password" error={errors.password?.message} reg={register("password")} />
+            autoComplete="new-password" error={errors.password?.message} hint={t("validation.minPassword")}
+            reg={register("password")} />
           <StrengthMeter value={pw} />
         </div>
         <div className="ph-no-capture flex items-start gap-2">
@@ -317,7 +330,7 @@ export function NewPasswordForm() {
       router.replace("/cuenta");
     })}>
       <FloatingField id="password" label={t("auth.newPassword.title")} type="password" autoComplete="new-password"
-        error={errors.password?.message} reg={register("password")} />
+        error={errors.password?.message} hint={t("validation.minPassword")} reg={register("password")} />
       <Notice error={error} />
       <Button type="submit" className={authButton} disabled={isSubmitting}>{t("common.save")}</Button>
     </form>

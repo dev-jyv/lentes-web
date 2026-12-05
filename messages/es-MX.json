@@ -13,6 +13,13 @@
     "title": "Algo salió mal",
     "body": "Ya fue reportado. Recarga la página e intenta de nuevo."
   },
+  "notFound": {
+    "metaTitle": "Página no encontrada",
+    "eyebrow": "Error 404",
+    "title": "No encontramos esta página",
+    "body": "Puede que el enlace esté mal escrito o que el producto ya no esté disponible.",
+    "home": "Ir al inicio"
+  },
   "auth": {
     "login": {
       "title": "Iniciar sesión",
@@ -27,6 +34,7 @@
     },
     "register": {
       "title": "Crear cuenta",
+      "heading": "Crea tu cuenta",
       "failed": "No se pudo crear la cuenta. Intenta de nuevo.",
       "checkEmail": "Revisa tu correo para confirmar tu cuenta.",
       "fullName": "Nombre completo",
@@ -364,7 +372,8 @@
     "choose": "Elegir",
     "close": "Cerrar",
     "home": "Inicio",
-    "breadcrumbs": "Ruta de navegación"
+    "breadcrumbs": "Ruta de navegación",
+    "skipToContent": "Saltar al contenido"
   },
   "lenses": {
     "metaTitle": "Catálogo de lentes de contacto",
@@ -650,6 +659,7 @@
       "saveFailed": "No pudimos guardar tu receta.",
       "kind": "Tipo de receta",
       "file": "Foto o PDF de tu receta (máx. 10 MB)",
+      "fileHelp": "Formatos: JPG, PNG, WebP o PDF.",
       "rightEye": "Ojo derecho (OD)",
       "leftEye": "Ojo izquierdo (OI)",
       "sphere": "Esfera",
@@ -753,7 +763,8 @@
     "copyright": "© {{year}} {{brand}}. Armazones y lentes de contacto en México.",
     "label": "Pie",
     "terms": "Términos",
-    "privacy": "Aviso de privacidad"
+    "privacy": "Aviso de privacidad",
+    "orderLookup": "Consulta tu pedido"
   },
   "labels": {
     "lensType": {
@@ -1010,6 +1021,25 @@
     "loadFailed": "No pudimos cargar tu pedido.",
     "createAccountTitle": "Crea tu cuenta para seguir tus pedidos",
     "createAccountBody": "Con el mismo correo verás este pedido y los siguientes en Mis pedidos, y guardarás tu receta.",
-    "createAccountCta": "Crear mi cuenta"
+    "createAccountCta": "Crear mi cuenta",
+    "accountTitle": "Inicia sesión para ver todos tus pedidos",
+    "accountBody": "Este pedido es de una cuenta. Con tu sesión verás también tus otros pedidos y tus recetas.",
+    "accountCta": "Iniciar sesión"
+  },
+  "orderLookup": {
+    "metaTitle": "Consulta tu pedido",
+    "title": "Consulta tu pedido",
+    "intro": "Escribe el folio y el correo o teléfono de la compra. Funciona con o sin cuenta.",
+    "number": "Folio",
+    "numberHint": "Viene en el correo de tu compra, por ejemplo LC-000123.",
+    "contact": "Correo o teléfono",
+    "contactHint": "El correo o el teléfono de 10 dígitos que usaste al comprar.",
+    "submit": "Consultar",
+    "invalidNumber": "Escribe un folio válido, por ejemplo LC-000123.",
+    "invalidContact": "Escribe un correo o un teléfono de 10 dígitos.",
+    "notFound": "No encontramos un pedido con esos datos. Revisa el folio y el correo o teléfono de la compra.",
+    "failed": "No pudimos consultar tu pedido. Intenta de nuevo.",
+    "tooMany": "Hiciste demasiadas consultas. Intenta de nuevo en una hora.",
+    "unavailable": "La consulta de pedidos no está disponible por ahora."
   }
 }

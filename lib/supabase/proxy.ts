@@ -27,10 +27,13 @@ export async function updateSession(request: NextRequest) {
   const supabase = createServerClient(env.supabaseUrl, env.supabaseKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll(list) {
+      // Al refrescar la sesión, @supabase/ssr manda Cache-Control: private, no-store… junto con las cookies: una respuesta
+      // que lleva tokens de sesión nunca debe guardarse en un caché compartido (Cloudflare, CDN, ISR).
+      setAll(list, headers) {
         list.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        Object.entries(headers).forEach(([k, v]) => response.headers.set(k, v));
       },
     },
   });
@@ -42,8 +45,12 @@ export async function updateSession(request: NextRequest) {
     const target = isInternalHref(next) && !GUEST_ONLY.includes(new URL(next, request.url).pathname) ? next : "/cuenta";
     const url = new URL(target, request.url);
     const redirect = NextResponse.redirect(url);
-    // Conserva las cookies de la sesión recién refrescada.
+    // Conserva las cookies de la sesión recién refrescada y sus cabeceras de no-caché.
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    for (const k of ["cache-control", "expires", "pragma"]) {
+      const v = response.headers.get(k);
+      if (v) redirect.headers.set(k, v);
+    }
     return redirect;
   }
   return response;

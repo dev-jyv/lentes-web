@@ -149,8 +149,9 @@ export function PrescriptionForm({ kind: fixedKind, onCreated, onUnauthorized }:
       )}
       <div className="space-y-1">
         <Label htmlFor="file">{t("rx.form.file")}</Label>
-        <Input id="file" type="file" accept={ALLOWED_TYPES.join(",")}
+        <Input id="file" type="file" accept={ALLOWED_TYPES.join(",")} aria-describedby="file-help"
           onChange={(ev) => pick(ev.target.files?.[0] ?? null)} />
+        <p id="file-help" className="text-xs text-muted-foreground">{t("rx.form.fileHelp")}</p>
         {fileError && <p className="text-xs text-destructive">{fileError}</p>}
       </div>
       {(["od", "os"] as const).map((eye) => (

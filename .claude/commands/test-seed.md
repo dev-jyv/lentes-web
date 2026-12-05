@@ -17,10 +17,10 @@ Si se recibe usuario pero no contraseña (o al revés), detente y pide ambos.
 
 ## Pasos
 
-1. **Variables de entorno.** Actualiza `.env` en la raíz (créalo desde `.env.example` si no existe):
+1. **Variables de entorno.** Actualiza `.env.e2e` en la raíz (créalo desde `.env.e2e.example` si no existe):
    - `BASE_URL` = el origen de la URL (esquema + host + puerto, sin ruta).
    - Si hay credenciales: `APP_USER` y `APP_PASSWORD`.
-   - Conserva el resto de variables existentes. Nunca escribas las credenciales en otro archivo que no sea `.env`.
+   - Conserva el resto de variables existentes. Nunca escribas las credenciales en otro archivo que no sea `.env.e2e` (`.env` y `.env.local` terminan en el bundle del Worker).
 
 2. **Analizar la página.** Con el navegador del MCP `playwright-test`:
    - Navega a la URL y toma un snapshot.
@@ -57,6 +57,6 @@ Si se recibe usuario pero no contraseña (o al revés), detente y pide ambos.
 
 5. **Resumen.** Reporta al usuario:
    - Qué página se analizó y qué estado deja el seed (ej. "dashboard con sesión iniciada").
-   - Las variables que se escribieron en `.env` (sin mostrar la contraseña).
+   - Las variables que se escribieron en `.env.e2e` (sin mostrar la contraseña).
    - El resultado de la ejecución del seed.
    - Siguiente paso sugerido: usar el agente `playwright-test-planner` para generar el plan en `specs/`.

@@ -3,6 +3,7 @@
 import { NavigationMenu } from "@base-ui/react/navigation-menu";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
 import type { NavItem } from "@/lib/navigation";
@@ -16,6 +17,15 @@ const barElement = () => document.getElementById("barra-categorias");
 // sin cambiar la altura de la página (eso movería el scroll y volvería a mostrarla).
 export function MegaMenu({ items }: { items: NavItem[] }) {
   const [collapsed, setCollapsed] = useState(false);
+  // Estado controlado: al elegir un enlace el menú se cierra de inmediato, y también al cambiar de página
+  // (navegación lenta, Atrás o un enlace que llegó por otro lado), aunque el cursor siga sobre la barra.
+  const [open, setOpen] = useState<string | null>(null);
+  const pathname = usePathname();
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(null);
+  }
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
@@ -29,6 +39,8 @@ export function MegaMenu({ items }: { items: NavItem[] }) {
   }, []);
   return (
     <NavigationMenu.Root
+      value={open}
+      onValueChange={setOpen}
       delay={150}
       closeDelay={150}
       id="barra-categorias"
@@ -42,7 +54,7 @@ export function MegaMenu({ items }: { items: NavItem[] }) {
               {item.label}
             </NavigationMenu.Trigger>
             <NavigationMenu.Content>
-              <Panel item={item} />
+              <Panel item={item} onNavigate={() => setOpen(null)} />
             </NavigationMenu.Content>
           </NavigationMenu.Item>
         ))}
@@ -67,8 +79,11 @@ const CARD_COLS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-2 xl:grid-cols-3
 const linkClass =
   "block truncate rounded-md outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
 
-function Panel({ item }: { item: NavItem }) {
-  const onClick = (column: string, value: string) => () => track("nav_click", { menu: item.label, column, value });
+function Panel({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+  const onClick = (column: string, value: string) => () => {
+    track("nav_click", { menu: item.label, column, value });
+    onNavigate();
+  };
   // Sin datos (API caída) el panel conserva una columna para no perder el enlace a toda la categoría.
   const columns = item.columns.length ? item.columns : [{ title: item.label, links: [] }];
   return (
@@ -82,6 +97,7 @@ function Panel({ item }: { item: NavItem }) {
                 {column.links.map((link) => (
                   <li key={link.href}>
                     <NavigationMenu.Link
+                      closeOnClick
                       render={<Link href={link.href} onClick={onClick(column.title, link.label)} title={link.label} />}
                       className={`${linkClass} py-1.5`}
                     >
@@ -92,6 +108,7 @@ function Panel({ item }: { item: NavItem }) {
                 {index === 0 && (
                   <li>
                     <NavigationMenu.Link
+                      closeOnClick
                       render={<Link href={item.href} onClick={onClick("todos", item.label)} />}
                       className={`${linkClass} py-1.5 font-semibold whitespace-normal`}
                     >
@@ -108,6 +125,7 @@ function Panel({ item }: { item: NavItem }) {
             {item.cards.map((card) => (
               <li key={`${card.href}-${card.label}`}>
                 <NavigationMenu.Link
+                  closeOnClick
                   render={<Link href={card.href} onClick={onClick("tarjetas", card.label)} title={card.label} />}
                   className="group relative flex h-44 w-32 items-end justify-center overflow-hidden rounded-2xl bg-muted p-3 shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 2xl:h-56 2xl:w-40"
                 >

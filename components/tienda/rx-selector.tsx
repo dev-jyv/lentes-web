@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { useCartDrawer } from "@/components/tienda/cart-drawer";
@@ -42,28 +42,34 @@ function buildSchema(o: ProductOptions) {
 const fmtSigned = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 
 function Field({
-  label, abbr, value, onChange, options, error, optical = true,
+  label, abbr, value, onChange, options, error, optical = true, fieldRef,
 }: {
   label: string; abbr?: string; value: string; onChange: (v: string) => void;
   options: { value: string; label: string }[]; error?: string; optical?: boolean;
+  // Ref de react-hook-form: al enviar con errores enfoca el primer campo inválido.
+  fieldRef?: Ref<HTMLButtonElement>;
 }) {
+  // El nombre accesible del selector es su etiqueta más el valor elegido ("Esfera −2.00"); el error se liga al campo.
+  const id = useId();
   return (
     <div className="space-y-1">
-      <Label className="gap-1.5 text-xs">
+      <Label id={`${id}-label`} className="gap-1.5 text-xs">
         {abbr && <span className="optic text-[10px] font-medium tracking-widest text-primary">{abbr}</span>}
         {label}
       </Label>
       <Select items={options} value={value || null} onValueChange={(v) => onChange(v ?? "")}>
-        <SelectTrigger className="w-full" aria-invalid={!!error}>
+        <SelectTrigger ref={fieldRef} id={`${id}-trigger`} className="w-full" aria-invalid={!!error}
+          aria-labelledby={`${id}-label ${id}-trigger`} aria-describedby={error ? `${id}-error` : undefined}>
           <SelectValue placeholder={t("common.choose")} className={optical ? "optic" : undefined} />
         </SelectTrigger>
-        <SelectContent>
+        {/* El popup va en un portal, fuera del ph-no-capture del formulario: lleva el suyo. */}
+        <SelectContent className="ph-no-capture">
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value} className={optical ? "optic" : undefined}>{o.label}</SelectItem>
           ))}
         </SelectContent>
       </Select>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -152,36 +158,38 @@ function EyeBlock({
   return (
     <fieldset className="space-y-3 rounded-xl border bg-card p-4">
       <legend className="optic px-1 text-xs font-medium tracking-widest text-muted-foreground uppercase">{title}</legend>
-      <div className="grid grid-cols-2 gap-3">
+      {/* De md a xl la ficha va en dos columnas y OD/OI en otras dos: con los campos en pares cada selector quedaría tan
+          angosto que cortaría el valor (p. ej. "-10.00"), así que ahí van uno debajo de otro. */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-1 xl:grid-cols-2">
         <Controller control={control} name={`${name}.sphere`} render={({ field }) => (
-          <Field label={t("rx.form.sphere")} abbr={t("rx.selector.abbr.sphere")} value={field.value} onChange={field.onChange}
+          <Field label={t("rx.form.sphere")} abbr={t("rx.selector.abbr.sphere")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
             error={errors?.sphere?.message}
             options={o.spheres.map((s) => ({ value: String(s), label: fmtSigned(s) }))} />
         )} />
         {!!o.cylinders?.length && (
           <Controller control={control} name={`${name}.cylinder`} render={({ field }) => (
-            <Field label={t("rx.form.cylinder")} abbr={t("rx.selector.abbr.cylinder")} value={field.value} onChange={field.onChange}
+            <Field label={t("rx.form.cylinder")} abbr={t("rx.selector.abbr.cylinder")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
               error={errors?.cylinder?.message}
               options={o.cylinders!.map((s) => ({ value: String(s), label: fmtSigned(s) }))} />
           )} />
         )}
         {!!o.axes?.length && (
           <Controller control={control} name={`${name}.axis`} render={({ field }) => (
-            <Field label={t("rx.form.axis")} abbr={t("rx.selector.abbr.axis")} value={field.value} onChange={field.onChange}
+            <Field label={t("rx.form.axis")} abbr={t("rx.selector.abbr.axis")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
               error={errors?.axis?.message}
               options={o.axes!.map((s) => ({ value: String(s), label: `${s}°` }))} />
           )} />
         )}
         {!!o.additions?.length && (
           <Controller control={control} name={`${name}.addition`} render={({ field }) => (
-            <Field label={t("rx.form.addition")} abbr={t("rx.selector.abbr.addition")} value={field.value} onChange={field.onChange}
+            <Field label={t("rx.form.addition")} abbr={t("rx.selector.abbr.addition")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
               error={errors?.addition?.message}
               options={o.additions!.map((s) => ({ value: s, label: s }))} />
           )} />
         )}
         {!!o.dominances?.length && (
           <Controller control={control} name={`${name}.dominance`} render={({ field }) => (
-            <Field label={t("rx.selector.dominance")} abbr={t("rx.selector.abbr.dominance")} value={field.value} onChange={field.onChange}
+            <Field label={t("rx.selector.dominance")} abbr={t("rx.selector.abbr.dominance")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
               error={errors?.dominance?.message}
               options={o.dominances!.map((s) => ({ value: s, label: s }))} />
           )} />
@@ -230,9 +238,14 @@ export function RxSelector({ product }: { product: ProductDetail }) {
   const disabled = soldOut || isSubmitting ||
     blocked(odQuery, odParams, Number(boxesOd)) || blocked(osQuery, osParams, Number(boxesOs));
 
+  const confirmRef = useRef<HTMLInputElement>(null);
+  // La casilla de confirmación se valida junto con la graduación: su error sale aunque falten otros campos.
   const onSubmit = handleSubmit(async (v) => {
     setError(null);
-    if (!confirmed) return setError(t("rx.selector.confirmRequired"));
+    if (!confirmed) {
+      confirmRef.current?.focus();
+      return setError(t("rx.selector.confirmRequired"));
+    }
     const [odRes, osRes] = await Promise.all([
       getProductVariant(product.slug, toParams(v.od, v.base_curve, v.diameter)!),
       getProductVariant(product.slug, toParams(v.os, v.base_curve, v.diameter)!),
@@ -272,7 +285,7 @@ export function RxSelector({ product }: { product: ProductDetail }) {
       category: "contact_lens", lens_package: null,
     });
     cartDrawer.open();
-  });
+  }, () => setError(confirmed ? null : t("rx.selector.confirmRequired")));
 
   const packaging = product.replacement && product.pieces_per_box != null
     ? t("lenses.packaging", { replacement: catalog.label("replacement", product.replacement), count: product.pieces_per_box })
@@ -316,14 +329,14 @@ export function RxSelector({ product }: { product: ProductDetail }) {
             <div className="grid grid-cols-2 gap-3">
               {o.base_curves.length > 1 && (
                 <Controller control={control} name="base_curve" render={({ field }) => (
-                  <Field label={t("rx.selector.baseCurve")} abbr={t("rx.selector.abbr.baseCurve")} value={field.value} onChange={field.onChange}
+                  <Field label={t("rx.selector.baseCurve")} abbr={t("rx.selector.abbr.baseCurve")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
                     error={errors.base_curve?.message}
                     options={o.base_curves.map((s) => ({ value: String(s), label: s.toFixed(1) }))} />
                 )} />
               )}
               {o.diameters.length > 1 && (
                 <Controller control={control} name="diameter" render={({ field }) => (
-                  <Field label={t("rx.selector.diameter")} abbr={t("rx.selector.abbr.diameter")} value={field.value} onChange={field.onChange}
+                  <Field label={t("rx.selector.diameter")} abbr={t("rx.selector.abbr.diameter")} value={field.value} onChange={field.onChange} fieldRef={field.ref}
                     error={errors.diameter?.message}
                     options={o.diameters.map((s) => ({ value: String(s), label: s.toFixed(1) }))} />
                 )} />
@@ -331,7 +344,7 @@ export function RxSelector({ product }: { product: ProductDetail }) {
             </div>
           )}
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={confirmed}
+            <input ref={confirmRef} type="checkbox" className="mt-0.5 size-4 accent-primary" checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)} />
             <span>{t("rx.selector.confirm")}</span>
           </label>

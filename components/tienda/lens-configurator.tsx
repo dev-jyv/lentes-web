@@ -248,7 +248,7 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
       }
     }}>
       <SheetTrigger
-        render={<Button size="lg" className="w-full" />}
+        render={<Button size="lg" className="h-11 w-full" />}
         disabled={!variant?.in_stock}
       >
         {t("frames.configurator.open")}

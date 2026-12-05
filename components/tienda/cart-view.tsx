@@ -129,12 +129,12 @@ function CartLine({ item: i, pending, busy, onQuantity, onRemove }: {
           </>
         )}
         {!i.purchasable && <p role="alert" className="text-xs text-destructive">{unavailableText(i)}</p>}
-        <div className="flex items-center justify-between gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-2">
           <div className="flex items-center rounded-full border">
             <button type="button" aria-label={t("cart.decrease")}
               disabled={i.quantity <= 1 || busy}
               onClick={() => onQuantity(i, -1)}
-              className="grid size-9 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
+              className="grid size-11 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
               <Minus className="size-4" aria-hidden="true" />
             </button>
             <span className="grid w-8 place-items-center text-sm font-medium" aria-busy={updating}>
@@ -152,11 +152,11 @@ function CartLine({ item: i, pending, busy, onQuantity, onRemove }: {
             <button type="button" aria-label={t("cart.increase")}
               disabled={i.quantity >= Math.min(MAX_QUANTITY, i.available) || busy}
               onClick={() => onQuantity(i, 1)}
-              className="grid size-9 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
+              className="grid size-11 place-items-center rounded-full hover:bg-accent disabled:pointer-events-none disabled:opacity-40">
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </div>
-          <span className="font-semibold">{formatMxn(i.line_total_cents)}</span>
+          <span className="ml-auto font-semibold">{formatMxn(i.line_total_cents)}</span>
         </div>
       </div>
     </li>
@@ -274,7 +274,7 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       {lines}
       <aside className="h-fit rounded-xl border bg-card p-5 lg:sticky lg:top-36">
         <CartSummary cart={cart} />

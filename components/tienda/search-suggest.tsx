@@ -60,7 +60,11 @@ export function SearchSuggest({ id, className = "", chips, featured, recommended
   };
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Escape") return close();
+    if (e.key === "Escape") {
+      // Sin preventDefault, el input type="search" borra el texto, dispara onChange y vuelve a abrir el panel.
+      e.preventDefault();
+      return close();
+    }
     if (!expanded || !options.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -142,7 +146,7 @@ export function SearchSuggest({ id, className = "", chips, featured, recommended
                       key={c.href}
                       href={c.href}
                       {...option(i)}
-                      className="inline-flex min-h-9 items-center rounded-full border bg-card px-4 text-sm transition-colors hover:border-primary hover:bg-accent aria-selected:border-primary aria-selected:bg-accent"
+                      className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm transition-colors hover:border-primary hover:bg-accent aria-selected:border-primary aria-selected:bg-accent"
                     >
                       {c.label}
                     </Link>
