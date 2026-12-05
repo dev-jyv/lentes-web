@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { useCartDrawer } from "@/components/tienda/cart-drawer";
@@ -49,14 +49,17 @@ function Field({
   // Ref de react-hook-form: al enviar con errores enfoca el primer campo inválido.
   fieldRef?: Ref<HTMLButtonElement>;
 }) {
+  // El nombre accesible del selector es su etiqueta más el valor elegido ("Esfera −2.00"); el error se liga al campo.
+  const id = useId();
   return (
     <div className="space-y-1">
-      <Label className="gap-1.5 text-xs">
+      <Label id={`${id}-label`} className="gap-1.5 text-xs">
         {abbr && <span className="optic text-[10px] font-medium tracking-widest text-primary">{abbr}</span>}
         {label}
       </Label>
       <Select items={options} value={value || null} onValueChange={(v) => onChange(v ?? "")}>
-        <SelectTrigger ref={fieldRef} className="w-full" aria-invalid={!!error}>
+        <SelectTrigger ref={fieldRef} id={`${id}-trigger`} className="w-full" aria-invalid={!!error}
+          aria-labelledby={`${id}-label ${id}-trigger`} aria-describedby={error ? `${id}-error` : undefined}>
           <SelectValue placeholder={t("common.choose")} className={optical ? "optic" : undefined} />
         </SelectTrigger>
         <SelectContent>
@@ -65,7 +68,7 @@ function Field({
           ))}
         </SelectContent>
       </Select>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }

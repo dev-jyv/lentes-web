@@ -8,7 +8,7 @@ const tone: Record<OrderStatus, string> = {
   paid: "bg-blue-soft text-blue",
   preparing: "bg-blue-soft text-blue",
   shipped: "bg-blue-soft text-blue",
-  delivered: "bg-good/15 text-good",
+  delivered: "bg-good/10 text-good",
   cancelled: "bg-muted text-muted-foreground",
   refunded: "bg-muted text-muted-foreground",
   expired: "bg-muted text-muted-foreground",

@@ -33,7 +33,7 @@ function Group({ group, base, params }: { group: FilterGroup; base: string; para
   const { title, name, options } = group;
   return (
     <div className="flex min-w-0 items-center gap-3 md:block md:space-y-2">
-      <h3 className="optic w-20 shrink-0 text-[11px] font-medium tracking-widest text-muted-foreground uppercase md:w-auto">{title}</h3>
+      <h2 className="optic w-20 shrink-0 text-[11px] font-medium tracking-widest text-muted-foreground uppercase md:w-auto">{title}</h2>
       <ul className="flex min-w-0 gap-2 overflow-x-auto text-sm [scrollbar-width:none] md:block md:overflow-visible [&::-webkit-scrollbar]:hidden">
         <li className="shrink-0">
           <Link href={href(base, params, name)} className={!params[name] ? optionActive : optionIdle}>
