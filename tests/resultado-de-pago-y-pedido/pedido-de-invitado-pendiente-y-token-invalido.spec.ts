@@ -36,10 +36,12 @@ test.describe("Resultado de pago y pedido", () => {
     const shop = page.getByRole("main").getByRole("link", { name: "Seguir comprando" });
     await expect(shop).toHaveAttribute("href", "/");
 
-    // /pedido/<id> sin t: no se llama a la API y se muestra el mismo mensaje
+    // /pedido/<id> sin t ni token recordado en la pestaña: no se llama a la API y se muestra el mismo mensaje.
+    // (La pestaña guarda el token del paso anterior para sobrevivir a recargas; se borra para simular un enlace sin token.)
     let apiCalls = 0;
     await page.unroute("**/v1/guest/orders/*");
     await page.route("**/v1/guest/orders/*", (r) => { apiCalls++; return r.abort(); });
+    await page.evaluate(() => sessionStorage.clear());
     await page.goto(`/pedido/${ORDER_ID}`);
     await expect(notFound).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Seguir comprando" })).toHaveAttribute("href", "/");
