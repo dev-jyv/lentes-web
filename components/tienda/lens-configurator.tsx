@@ -197,12 +197,17 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
     if (variant && pack) saveSelection({ slug: product.slug, variantId: variant.id, packageId: pack.id, treatmentId: treatment?.id ?? null });
   }
 
+  // Capturar la graduación aquí es solo con sesión, porque se guarda en la cuenta y llega seleccionada al checkout. El
+  // invitado la captura al pagar (SPEC 29): sin cuenta no hay dónde guardarla, y los datos de salud no van a
+  // sessionStorage. Con la sesión expirada a media captura se sigue mostrando, para pedir iniciar sesión de nuevo.
+  const canCapture = session === "in" || session === "expired";
+
   // Qué falta en el paso actual para poder avanzar; `null` si está completo.
   function missing(): string | null {
     if (step === "need" && !pack) return t("frames.configurator.chooseNeed");
     if (step === "treatment" && !treatment) return t("frames.configurator.chooseTreatment");
     if (step === "rx") {
-      if (!rxChoice) return t("frames.configurator.chooseRx");
+      if (!rxChoice || (rxChoice === "upload" && !canCapture)) return t("frames.configurator.chooseRx");
       if (rxChoice === "upload" && !rxUploaded) return t("frames.configurator.uploadFirst");
     }
     return null;
@@ -344,35 +349,39 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
               <p className="text-sm text-muted-foreground">{t("frames.configurator.rx.intro")}</p>
               <fieldset className="space-y-3">
                 <legend className="sr-only">{stepTitle.rx}</legend>
-                <OptionCard
-                  name="receta" value="upload" checked={rxChoice === "upload"} onChange={() => { setRxChoice("upload"); setError(null); }}
-                  icon={Glasses} title={t("frames.configurator.rx.upload")} description={t("frames.configurator.rx.uploadHint")} price={null}
-                />
+                {canCapture && (
+                  <OptionCard
+                    name="receta" value="upload" checked={rxChoice === "upload"} onChange={() => { setRxChoice("upload"); setError(null); }}
+                    icon={Glasses} title={t("frames.configurator.rx.upload")} description={t("frames.configurator.rx.uploadHint")} price={null}
+                  />
+                )}
                 <OptionCard
                   name="receta" value="later" checked={rxChoice === "later"} onChange={() => { setRxChoice("later"); setError(null); }}
                   icon={Eye} title={t("frames.configurator.rx.later")} description={t("frames.configurator.rx.laterHint")} price={null}
                 />
               </fieldset>
-              {rxChoice === "upload" && (
+              {rxChoice === "upload" && canCapture && (
                 rxUploaded ? (
                   <p role="status" className="rounded-xl bg-secondary p-4 text-sm">{t("frames.configurator.rx.uploaded")}</p>
                 ) : session === "in" ? (
                   <>
-                  <PrefillPicker id="configurador-precarga" items={savedRx} value={prefillValue} onChange={setPrefillChoice} />
-                  <PrescriptionForm
-                    kind="glasses"
-                    initial={prefillRx}
-                    onDirtyChange={setRxFormDirty}
-                    onCreated={() => setRxUploaded(true)}
-                    onUnauthorized={() => {
-                      remember();
-                      setSession("expired");
-                    }}
-                  />
+                    <PrefillPicker id="configurador-precarga" items={savedRx} value={prefillValue} onChange={setPrefillChoice} />
+                    {/* Graduación de cada ojo y DP obligatorias para fabricar las micas; la foto es opcional (SPEC 29). */}
+                    <PrescriptionForm
+                      kind="glasses"
+                      requireGraduation
+                      initial={prefillRx}
+                      onDirtyChange={setRxFormDirty}
+                      onCreated={() => setRxUploaded(true)}
+                      onUnauthorized={() => {
+                        remember();
+                        setSession("expired");
+                      }}
+                    />
                   </>
-                ) : session !== "unknown" && (
-                  <p role={session === "expired" ? "alert" : undefined} className="rounded-xl bg-secondary p-4 text-sm">
-                    {rich(t(session === "expired" ? "frames.configurator.rx.sessionExpired" : "frames.configurator.rx.signIn"), { link: loginLink })}
+                ) : (
+                  <p role="alert" className="rounded-xl bg-secondary p-4 text-sm">
+                    {rich(t("frames.configurator.rx.sessionExpired"), { link: loginLink })}
                   </p>
                 )
               )}

@@ -122,29 +122,37 @@ async function mockApi(page: Page) {
 }
 
 test.describe("Compra de lentes de contacto con receta", () => {
-  test("Lentes de contacto en checkout con sesion piden receta", async ({ page }) => {
+  // SPEC 29: el paso se llama "Receta (opcional)", no preselecciona ninguna receta y deja continuar sin ella.
+  test("Lentes de contacto en checkout con sesion: receta opcional, elegida o sin receta", async ({ page }) => {
     const bodies = await mockApi(page);
 
     // 1. Sesión (R3), carrito con E2E_LENS_SLUG, abrir /checkout
     await page.goto("/checkout");
 
-    // Hay 3 pasos (Dirección, Receta, Pago)
+    // Hay 3 pasos (Dirección, Receta (opcional), Pago)
     const steps = page.getByRole("list", { name: "Pasos" });
     await expect(steps.getByRole("listitem")).toHaveCount(3);
+    const receta = stepHeader(page, "Receta \\(opcional\\)");
     await expect(stepHeader(page, "Dirección de envío")).toBeVisible();
-    await expect(stepHeader(page, "Receta")).toBeVisible();
+    await expect(receta).toBeVisible();
     await expect(stepHeader(page, "Pago")).toBeVisible();
 
-    // La receta preseleccionada es la primera aprobada de la lista (la más reciente)
-    await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
-    await stepHeader(page, "Receta").click();
-    await expect(stepHeader(page, "Receta")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
-    await expect(page.getByRole("radio", { name: /Dra\. E2E Uno/ })).toBeChecked();
-    await page.getByRole("button", { name: "Continuar" }).click();
-    await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
+    // Ninguna receta preseleccionada: el checkout abre en el paso de receta, con Continuar deshabilitado
+    await expect(receta).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("radio")).toHaveCount(2);
+    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+    const continuar = page.getByRole("button", { name: "Continuar", exact: true });
+    await expect(continuar).toBeDisabled();
 
-    // Pagar interceptado envía la receta elegida y una dirección no vacía
+    // Elegir una receta la envía en el POST interceptado, con una dirección no vacía
+    // BUG (ver tests/checkout-receta-opcional-spec-29/con-sesion-lentes-de-contacto.spec.ts): con el paso abierto por
+    // defecto, elegir la tarjeta ya salta a Pago; si el paso sigue abierto (comportamiento esperado), se usa Continuar.
+    // click y no check: check() espera ver el radio marcado, y con el BUG el paso ya se colapsó.
+    await page.getByRole("radio", { name: /Dra\. E2E Uno/ }).click({ force: true });
+    await expect(continuar.and(page.locator(":enabled")).or(stepHeader(page, "Pago").and(page.locator("[aria-expanded=true]"))).first())
+      .toBeVisible();
+    if (await continuar.isVisible()) await continuar.click();
+    await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
     await payButton(page).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText("E2E: pedido simulado, no se creó.");
     expect(bodies).toHaveLength(1);
@@ -152,14 +160,23 @@ test.describe("Compra de lentes de contacto con receta", () => {
     expect(bodies[0].address_id).toBeTruthy();
 
     // Cambiar de receta actualiza el cuerpo del POST interceptado
-    await stepHeader(page, "Receta").click();
+    await receta.click();
     await page.getByRole("radio", { name: /Dr\. E2E Dos/ }).check({ force: true });
     await expect(page.getByRole("radio", { name: /Dr\. E2E Dos/ })).toBeChecked();
-    await page.getByRole("button", { name: "Continuar" }).click();
+    await continuar.click();
     await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
     await expect(payButton(page)).toBeEnabled();
     await payButton(page).click();
     await expect.poll(() => bodies.length).toBe(2);
     expect(bodies[1]).toMatchObject({ address_id: "e2e-addr-1", prescription_id: "e2e-rx-2", glasses_prescription_id: null });
+
+    // "Continuar sin receta" completa el paso y el POST va sin receta
+    await receta.click();
+    await page.getByRole("button", { name: "Continuar sin receta" }).click();
+    await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
+    await expect(receta).toContainText("Cambiar");
+    await payButton(page).click();
+    await expect.poll(() => bodies.length).toBe(3);
+    expect(bodies[2]).toMatchObject({ address_id: "e2e-addr-1", prescription_id: null, glasses_prescription_id: null });
   });
 });

@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useListPrescriptions } from "@/lib/api/generated/api";
-import { isExpired, rxStatusLabel } from "@/lib/prescription";
+import { hasRxValues, isExpired, rxName, rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 
 export function PrescriptionList() {
@@ -17,9 +17,12 @@ export function PrescriptionList() {
       {items.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
           <div>
-            <p className="font-medium">{r.doctor_name} <span className="font-normal text-muted-foreground">· {r.kind === "glasses" ? t("common.frames") : t("common.contactLenses")}</span></p>
+            <p className="font-medium">{rxName(r)} <span className="font-normal text-muted-foreground">· {r.kind === "glasses" ? t("common.frames") : t("common.contactLenses")}</span></p>
             <p className="text-xs text-muted-foreground">
-              <span className="optic">{t("rx.eyes", { od: r.od_sphere, os: r.os_sphere })}</span> · {t("rx.validUntil", { date: r.expires_at })}{r.pd_mm != null && <> · <span className="optic">{t("rx.pd", { value: r.pd_mm })}</span></>}
+              {/* Una receta puede venir solo en foto o sin vigencia (SPEC 29). */}
+              {hasRxValues(r) ? <span className="optic">{t("rx.eyes", { od: r.od_sphere, os: r.os_sphere })}</span> : t("checkout.rx.photoOnly")}
+              {r.expires_at && <> · {t("rx.validUntil", { date: r.expires_at })}</>}
+              {r.pd_mm != null && <> · <span className="optic">{t("rx.pd", { value: r.pd_mm })}</span></>}
             </p>
           </div>
           {r.status === "rejected" && r.reject_reason && (
