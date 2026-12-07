@@ -1,6 +1,6 @@
 # SPEC 29 — Receta opcional en toda la compra
 
-> **Status:** Approved
+> **Status:** Implemented — lentes-api#46, lentes-web#38
 > **Depends on:** SPEC 04, SPEC 17, SPEC 19, SPEC 24, SPEC 25
 > **Date:** 2026-12-05
 > **Objective:** Quitar la receta como requisito para comprar, de modo que la graduación elegida en la tienda sea la que se surte y la receta solo se adjunte si el cliente quiere.

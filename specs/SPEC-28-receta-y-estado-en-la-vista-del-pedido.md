@@ -1,6 +1,6 @@
 # SPEC 28 — Receta y estado de revisión en la vista del pedido
 
-> **Status:** Approved
+> **Status:** Implemented — lentes-api#46, lentes-web#38
 > **Depends on:** SPEC 04, SPEC 22, SPEC 25, SPEC 27
 > **Date:** 2026-12-05
 > **Objective:** Mostrar en la vista del pedido las recetas que lleva, con sus valores por ojo, distancia pupilar y estado de revisión, sin dar acceso al archivo.
