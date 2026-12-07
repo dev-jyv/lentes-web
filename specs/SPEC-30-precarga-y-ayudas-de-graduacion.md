@@ -9,7 +9,7 @@
 
 Con SPEC 29 la receta deja de ser obligatoria: lo que se surte es la graduación que el cliente elige en la tienda. Eso pone el peso en dos lugares:
 
-- **Ficha de lentes de contacto (SPEC 13):** `components/tienda/rx-selector.tsx` pide, por ojo (o "Ambos ojos"), esfera, cilindro, eje, adición y dominancia según el producto, más curva base, diámetro y cajas. Los campos se llaman "Esfera", "Cilindro", "Eje" y usan "Elegir" como texto de ejemplo, sin explicación.
+- **Ficha de lentes de contacto (SPEC 13):** `components/tienda/rx-selector.tsx` pide, en un bloque por ojo (OD y OI), esfera, cilindro, eje, adición y dominancia según el producto, más curva base, diámetro y cajas. Los campos se llaman "Esfera", "Cilindro", "Eje" y usan "Elegir" como texto de ejemplo, sin explicación.
 - **Configurador de micas (SPEC 17):** el paso de receta usa `PrescriptionForm` vacío cada vez.
 
 El responsable pidió (2026-12-05):
@@ -57,7 +57,7 @@ El responsable pidió (2026-12-05):
 
 6. Con sesión, si el cliente tiene recetas usables (no vencidas ni rechazadas) del tipo que corresponde y con valores, la ficha de lentes de contacto precarga la graduación de la más reciente y muestra "Usamos tu receta de {fecha}" con un selector para elegir otra receta o "No usar receta".
 7. Solo se precargan los valores que el producto ofrece. Si un valor de la receta no está disponible para ese producto (por ejemplo una esfera fuera de rango), ese campo queda vacío y se avisa "Tu receta tiene {campo} {valor}, que este producto no maneja".
-8. Si la receta trae la misma graduación en ambos ojos, se precarga en modo "Ambos ojos"; si no, por ojo.
+8. La graduación se precarga por ojo. Si la receta trae la misma graduación en ambos ojos, los dos bloques quedan iguales; no hay un modo de un solo bloque ("Misma graduación en ambos ojos" sigue siendo solo el botón que copia OD a OI, SPEC 13).
 9. El configurador de micas precarga `PrescriptionForm` (valores por ojo y DP) desde la receta de armazones usable más reciente, con la misma opción de elegir otra o no usarla.
 10. Lo precargado se puede cambiar libremente; lo que se compra es lo que quede elegido al agregar al carrito.
 
@@ -95,7 +95,7 @@ Web:
 - [ ] Un valor de la receta que el producto no ofrece deja el campo vacío y muestra el aviso.
 - [ ] El configurador de micas precarga valores y DP desde la receta de armazones más reciente.
 - [ ] Sin sesión no hay precarga ni llamada a `GET /v1/me/prescriptions`.
-- [ ] E2E (API simulada): precarga por ojo y en "Ambos ojos", valor fuera de rango, y cambio de receta.
+- [ ] E2E (API simulada): precarga por ojo, receta con ambos ojos iguales, valor fuera de rango, y cambio de receta.
 
 ## Risks
 
