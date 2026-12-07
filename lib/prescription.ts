@@ -9,6 +9,6 @@ export const rxStatusLabel: Record<RxStatus, string> = t("labels.rxStatus", { re
 
 export const isExpired = (expiresAt: string) => expiresAt < new Date().toISOString().slice(0, 10);
 
-// Una receta sirve para comprar si no está rechazada ni vencida.
-export const isUsable = (r: { status: RxStatus; expires_at: string }) =>
-  r.status !== "rejected" && !isExpired(r.expires_at);
+// Una receta sirve si no está rechazada ni vencida (sin fecha de vencimiento no vence).
+export const isUsable = (r: { status: RxStatus; expires_at?: string | null }) =>
+  r.status !== "rejected" && !(r.expires_at && isExpired(r.expires_at));

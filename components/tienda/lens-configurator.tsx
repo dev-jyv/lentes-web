@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PrescriptionForm } from "@/components/cuenta/prescription-form";
+import { PrefillPicker, useSavedPrescriptions } from "@/components/tienda/saved-prescriptions";
 import { useCatalog } from "@/components/catalog-provider";
 import { useCartDrawer } from "@/components/tienda/cart-drawer";
 import { Badge } from "@/components/ui/badge";
@@ -126,6 +127,18 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
   const [treatmentId, setTreatmentId] = useState<string | undefined>();
   const [rxChoice, setRxChoice] = useState<RxChoice | undefined>();
   const [rxUploaded, setRxUploaded] = useState(false);
+  // Precarga del formulario con la receta de armazones más reciente (SPEC 30); se puede elegir otra o ninguna.
+  // Se decide una vez, al llegar la lista: si el cliente ya escribió en el formulario, no se precarga encima.
+  const savedRx = useSavedPrescriptions("glasses");
+  const [prefillChoice, setPrefillChoice] = useState<string | null>(null);
+  const [rxFormDirty, setRxFormDirty] = useState(false);
+  const [rxListSeen, setRxListSeen] = useState(false);
+  if (!rxListSeen && savedRx.length) {
+    setRxListSeen(true);
+    setPrefillChoice(rxFormDirty ? "none" : savedRx[0].id);
+  }
+  const prefillValue = prefillChoice ?? "none";
+  const prefillRx = savedRx.find((r) => r.id === prefillValue) ?? null;
   // Sin Supabase no hay sesión posible; con él, se sabe al suscribirse.
   const [session, setSession] = useState<Session>(env.supabaseUrl ? "unknown" : "out");
   const [adding, setAdding] = useState(false);
@@ -344,14 +357,19 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
                 rxUploaded ? (
                   <p role="status" className="rounded-xl bg-secondary p-4 text-sm">{t("frames.configurator.rx.uploaded")}</p>
                 ) : session === "in" ? (
+                  <>
+                  <PrefillPicker id="configurador-precarga" items={savedRx} value={prefillValue} onChange={setPrefillChoice} />
                   <PrescriptionForm
                     kind="glasses"
+                    initial={prefillRx}
+                    onDirtyChange={setRxFormDirty}
                     onCreated={() => setRxUploaded(true)}
                     onUnauthorized={() => {
                       remember();
                       setSession("expired");
                     }}
                   />
+                  </>
                 ) : session !== "unknown" && (
                   <p role={session === "expired" ? "alert" : undefined} className="rounded-xl bg-secondary p-4 text-sm">
                     {rich(t(session === "expired" ? "frames.configurator.rx.sessionExpired" : "frames.configurator.rx.signIn"), { link: loginLink })}

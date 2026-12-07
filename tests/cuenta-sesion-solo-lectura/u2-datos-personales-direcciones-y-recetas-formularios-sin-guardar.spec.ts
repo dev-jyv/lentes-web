@@ -131,26 +131,26 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
     await expect(main.getByRole("heading", { level: 2, name: "Subir una receta" })).toBeVisible();
     await expect.soft(conPhNoCapture(main.getByRole("heading", { level: 1, name: "Mis recetas" })), "recetas dentro de ph-no-capture").toHaveCount(1);
 
-    const formulario = main.locator("form").filter({ has: page.locator("input#file") });
+    const formulario = main.locator("form").filter({ has: page.locator("input[type=file]") });
     await formulario.getByRole("button", { name: "Enviar receta" }).click();
     // Validación de cliente en español, con aria-invalid en los campos.
     await expect.soft(formulario.getByText("Requerido").first()).toBeVisible();
     await expect.soft(formulario.getByText("Número en pasos de 0.25").first()).toBeVisible();
     const ojoDerecho = formulario.getByRole("group", { name: "Ojo derecho (OD)" });
-    await expect.soft(ojoDerecho.getByLabel("Esfera")).toHaveAttribute("aria-invalid", "true");
+    await expect.soft(ojoDerecho.getByRole("textbox", { name: "Poder (esfera)" })).toHaveAttribute("aria-invalid", "true");
     await expect.soft(formulario.getByLabel("Fecha de emisión")).toHaveAttribute("aria-invalid", "true");
     await expect.soft(formulario.getByLabel("Vigente hasta")).toHaveAttribute("aria-invalid", "true");
     await expect.soft(formulario.getByLabel("Nombre del optometrista")).toHaveAttribute("aria-invalid", "true");
 
     // Formato de eje fuera de rango con una esfera inválida: el mensaje de eje en español.
-    await ojoDerecho.getByLabel("Eje").fill("200");
+    await ojoDerecho.getByRole("textbox", { name: "Eje (Axis)" }).fill("200");
     await formulario.getByRole("button", { name: "Enviar receta" }).click();
     await expect.soft(ojoDerecho.getByText("0 a 180")).toBeVisible();
-    await expect.soft(ojoDerecho.getByLabel("Eje")).toHaveAttribute("aria-invalid", "true");
+    await expect.soft(ojoDerecho.getByRole("textbox", { name: "Eje (Axis)" })).toHaveAttribute("aria-invalid", "true");
 
     // 2. Revisar la subida de receta solo abriendo el selector y cancelando
     //    (no se abre el diálogo nativo: se comprueba el input y el texto de formatos y tamaño).
-    const archivo = formulario.locator("input#file");
+    const archivo = formulario.locator("input[type=file]");
     await expect(archivo).toHaveCount(1);
     await expect(archivo).toHaveAttribute("type", "file");
     const accept = (await archivo.getAttribute("accept")) ?? "";

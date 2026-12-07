@@ -2,16 +2,17 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   createPrescription, createPrescriptionUploadUrl, getListPrescriptionsQueryKey,
 } from "@/lib/api/generated/api";
-import type { PrescriptionKind } from "@/lib/api/generated/model";
+import type { Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { ALLOWED_TYPES, MAX_FILE_BYTES, type AllowedType } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 
@@ -54,32 +55,44 @@ const num = (v: string) => (v === "" ? null : Number(v));
 const str = (v: string) => (v.trim() === "" ? null : v.trim());
 
 function Input2({
-  label, name, errors, register, type = "text", placeholder,
+  label, name, errors, register, type = "text", placeholder, help, idPrefix,
 }: {
   label: string; name: keyof Values; errors: Record<string, { message?: string } | undefined>;
   register: ReturnType<typeof useForm<Values>>["register"]; type?: string; placeholder?: string;
+  // Explicación del campo (SPEC 30) e id único por formulario (puede haber dos en la misma página).
+  help?: string; idPrefix: string;
 }) {
+  const id = `${idPrefix}-${name}`;
   return (
     <div className="space-y-1">
-      <Label htmlFor={name} className="text-xs">{label}</Label>
-      <Input id={name} type={type} placeholder={placeholder} aria-invalid={!!errors[name]}
-        {...register(name)} />
+      <Label htmlFor={id} className="text-xs">{label}</Label>
+      <div className="flex items-center gap-2">
+        <Input id={id} type={type} placeholder={placeholder} aria-invalid={!!errors[name]}
+          aria-describedby={help ? `${id}-help` : undefined} {...register(name)} />
+        {help && <InfoTip id={`${id}-help`} label={t("rx.help.what", { field: label })} text={help} />}
+      </div>
       {errors[name] && <p className="text-xs text-destructive">{errors[name]?.message}</p>}
     </div>
   );
 }
 
+const fieldOf = (v: number | string | null | undefined) => (v == null ? "" : String(v));
+
 // `kind` fija el tipo y oculta su selector (configurador de micas, SPEC 17). `onCreated` avisa la receta creada
 // y `onUnauthorized` una sesión expirada, para pedir iniciar sesión sin perder lo elegido.
-export function PrescriptionForm({ kind: fixedKind, onCreated, onUnauthorized }: {
-  kind?: PrescriptionKind; onCreated?: (id: string) => void; onUnauthorized?: () => void;
+// `initial` precarga valores por ojo y DP desde una receta guardada (SPEC 30); cambiarla vuelve a precargar y
+// `null` los vacía. `onDirtyChange` avisa cuando el cliente escribe, para no precargar encima de lo que capturó.
+export function PrescriptionForm({ kind: fixedKind, onCreated, onUnauthorized, initial, onDirtyChange }: {
+  kind?: PrescriptionKind; onCreated?: (id: string) => void; onUnauthorized?: () => void; initial?: Prescription | null;
+  onDirtyChange?: (dirty: boolean) => void;
 } = {}) {
+  const idPrefix = useId();
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, control, setValue, formState: { errors, isSubmitting, isDirty } } =
     useForm<Values>({
       resolver: zodResolver(schema),
       defaultValues: {
@@ -90,6 +103,21 @@ export function PrescriptionForm({ kind: fixedKind, onCreated, onUnauthorized }:
     });
 
   const kind = useWatch({ control, name: "kind" });
+  const initialSig = JSON.stringify(initial ?? null);
+  useEffect(() => {
+    const r = JSON.parse(initialSig) as Prescription | null;
+    for (const side of ["od", "os"] as const) {
+      setValue(`${side}_sphere`, fieldOf(r?.[`${side}_sphere`]));
+      setValue(`${side}_cylinder`, fieldOf(r?.[`${side}_cylinder`]));
+      setValue(`${side}_axis`, fieldOf(r?.[`${side}_axis`]));
+      setValue(`${side}_addition`, fieldOf(r?.[`${side}_addition`]));
+    }
+    setValue("pd_mm", fieldOf(r?.pd_mm));
+  }, [initialSig, setValue]);
+  // La precarga usa setValue sin shouldDirty: solo lo que escribe el cliente cuenta como cambio.
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   function pick(f: File | null) {
     setFileError(null);
@@ -140,18 +168,18 @@ export function PrescriptionForm({ kind: fixedKind, onCreated, onUnauthorized }:
     <form onSubmit={onSubmit} className="space-y-6">
       {!fixedKind && (
         <div className="space-y-1">
-          <Label htmlFor="kind" className="text-xs">{t("rx.form.kind")}</Label>
-          <select id="kind" className="h-11 w-full max-w-xs rounded-lg border bg-card px-3 text-sm" {...register("kind")}>
+          <Label htmlFor={`${idPrefix}-kind`} className="text-xs">{t("rx.form.kind")}</Label>
+          <select id={`${idPrefix}-kind`} className="h-11 w-full max-w-xs rounded-lg border bg-card px-3 text-sm" {...register("kind")}>
             <option value="contact_lens">{t("common.contactLenses")}</option>
             <option value="glasses">{t("common.frames")}</option>
           </select>
         </div>
       )}
       <div className="space-y-1">
-        <Label htmlFor="file">{t("rx.form.file")}</Label>
-        <Input id="file" type="file" accept={ALLOWED_TYPES.join(",")} aria-describedby="file-help"
+        <Label htmlFor={`${idPrefix}-file`}>{t("rx.form.file")}</Label>
+        <Input id={`${idPrefix}-file`} type="file" accept={ALLOWED_TYPES.join(",")} aria-describedby={`${idPrefix}-file-help`}
           onChange={(ev) => pick(ev.target.files?.[0] ?? null)} />
-        <p id="file-help" className="text-xs text-muted-foreground">{t("rx.form.fileHelp")}</p>
+        <p id={`${idPrefix}-file-help`} className="text-xs text-muted-foreground">{t("rx.form.fileHelp")}</p>
         {fileError && <p className="text-xs text-destructive">{fileError}</p>}
       </div>
       {(["od", "os"] as const).map((eye) => (
@@ -160,24 +188,24 @@ export function PrescriptionForm({ kind: fixedKind, onCreated, onUnauthorized }:
             {eye === "od" ? t("rx.form.rightEye") : t("rx.form.leftEye")}
           </legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Input2 label={t("rx.form.sphere")} name={`${eye}_sphere`} errors={e} register={register} placeholder="-2.50" />
-            <Input2 label={t("rx.form.cylinder")} name={`${eye}_cylinder`} errors={e} register={register} />
-            <Input2 label={t("rx.form.axis")} name={`${eye}_axis`} errors={e} register={register} />
-            <Input2 label={t("rx.form.addition")} name={`${eye}_addition`} errors={e} register={register} />
+            <Input2 idPrefix={idPrefix} label={t("rx.form.sphere")} help={t("rx.help.sphere")} name={`${eye}_sphere`} errors={e} register={register} placeholder="-2.50" />
+            <Input2 idPrefix={idPrefix} label={t("rx.form.cylinder")} help={t("rx.help.cylinder")} name={`${eye}_cylinder`} errors={e} register={register} />
+            <Input2 idPrefix={idPrefix} label={t("rx.form.axis")} help={t("rx.help.axis")} name={`${eye}_axis`} errors={e} register={register} />
+            <Input2 idPrefix={idPrefix} label={t("rx.form.addition")} help={t("rx.help.addition")} name={`${eye}_addition`} errors={e} register={register} />
           </div>
         </fieldset>
       ))}
       {kind === "glasses" && (
         <div className="max-w-xs">
-          <Input2 label={t("rx.form.pd")} name="pd_mm" placeholder="63.5" errors={e} register={register} />
+          <Input2 idPrefix={idPrefix} label={t("rx.form.pd")} name="pd_mm" placeholder="63.5" errors={e} register={register} />
           <p className="mt-1 text-xs text-muted-foreground">{t("rx.form.pdHint")}</p>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input2 label={t("rx.form.issuedAt")} name="issued_at" type="date" errors={e} register={register} />
-        <Input2 label={t("rx.form.expiresAt")} name="expires_at" type="date" errors={e} register={register} />
-        <Input2 label={t("rx.form.doctor")} name="doctor_name" errors={e} register={register} />
-        <Input2 label={t("rx.form.license")} name="doctor_license" errors={e} register={register} />
+        <Input2 idPrefix={idPrefix} label={t("rx.form.issuedAt")} name="issued_at" type="date" errors={e} register={register} />
+        <Input2 idPrefix={idPrefix} label={t("rx.form.expiresAt")} name="expires_at" type="date" errors={e} register={register} />
+        <Input2 idPrefix={idPrefix} label={t("rx.form.doctor")} name="doctor_name" errors={e} register={register} />
+        <Input2 idPrefix={idPrefix} label={t("rx.form.license")} name="doctor_license" errors={e} register={register} />
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {done && <p role="status" className="text-sm">{t("rx.form.sent")}</p>}

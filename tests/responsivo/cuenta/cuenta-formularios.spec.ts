@@ -170,7 +170,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       await page.goto("/cuenta/recetas");
       await expect(main.getByRole("heading", { level: 2, name: "Subir una receta" })).toBeVisible();
       await sinScrollHorizontal(page, "recetas");
-      const formulario = main.locator("form").filter({ has: page.locator("input#file") });
+      const formulario = main.locator("form").filter({ has: page.locator("input[type=file]") });
       await expect(
         formulario.locator("xpath=ancestor-or-self::*[contains(concat(' ', normalize-space(@class), ' '), ' ph-no-capture ')]"),
         "recetas dentro de ph-no-capture",
@@ -187,7 +187,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       await formulario.getByRole("button", { name: "Enviar receta" }).click();
       await expect(formulario.getByText("Requerido").first()).toBeVisible();
       await expect(
-        formulario.getByRole("group", { name: "Ojo derecho (OD)" }).getByLabel("Esfera"),
+        formulario.getByRole("group", { name: "Ojo derecho (OD)" }).getByRole("textbox", { name: "Poder (esfera)" }),
       ).toHaveAttribute("aria-invalid", "true");
       for (const err of await formulario.locator("p.text-destructive, p.text-xs.text-destructive").all()) {
         const b = (await err.boundingBox())!;

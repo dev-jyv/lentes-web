@@ -662,9 +662,9 @@
       "fileHelp": "Formatos: JPG, PNG, WebP o PDF.",
       "rightEye": "Ojo derecho (OD)",
       "leftEye": "Ojo izquierdo (OI)",
-      "sphere": "Esfera",
+      "sphere": "Poder (esfera)",
       "cylinder": "Cilindro",
-      "axis": "Eje",
+      "axis": "Eje (Axis)",
       "addition": "Adición",
       "pd": "Distancia pupilar en mm (opcional)",
       "pdHint": "Si tu receta no la trae, te la pediremos antes de fabricar tus micas.",
@@ -682,7 +682,26 @@
     "pd": "DP {{value}} mm",
     "rejectReason": "Motivo: {{reason}}",
     "expired": "Vencida",
+    "help": {
+      "what": "Qué es {{field}}",
+      "sphere": "Poder: Qué tan borroso ves de lejos o de cerca.",
+      "cylinder": "Cilindro: Cuánta deformación tiene tu ojo.",
+      "axis": "Eje (Axis): La dirección de esa deformación.",
+      "addition": "Adición: El aumento extra para ver de cerca (lentes multifocales).",
+      "dominance": "Dominancia (D o N): Qué ojo usa la graduación de lejos (D) y cuál la de cerca (N).",
+      "baseCurve": "Curva base (BC): Qué tan curvo es el lente para que se ajuste a tu ojo.",
+      "diameter": "Diámetro (DIA): El tamaño del lente."
+    },
+    "prefill": {
+      "using": "Usamos tu receta del {{date}}.",
+      "choose": "Receta para precargar",
+      "none": "No usar receta",
+      "option": "{{doctor}} · {{date}}",
+      "optionNoDoctor": "Receta del {{date}}",
+      "unavailable": "Tu receta tiene {{field}} {{value}}, que este producto no maneja."
+    },
     "selector": {
+      "choose": "Elige",
       "chooseRx": "Elige tu graduación.",
       "checking": "Consultando…",
       "comboUnavailable": "Esta combinación no está disponible.",
