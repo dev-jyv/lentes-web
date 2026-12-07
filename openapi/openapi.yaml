@@ -164,7 +164,11 @@ paths:
   /v1/brands:
     get:
       operationId: listBrands
-      summary: Lista de marcas
+      summary: Lista de marcas activas
+      description: >-
+        Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle,
+        facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en
+        verse.
       parameters:
         - name: category
           in: query
@@ -625,7 +629,10 @@ paths:
       description: |
         Aparta las existencias por 15 minutos y devuelve el `init_point` de Checkout Pro. Los precios salen de la base
         al momento de apartar (nunca del cliente). Un cliente tiene un solo pedido pendiente: crear otro libera el anterior.
-        `409` si el carrito está vacío, no hay existencias (type `out-of-stock`), falta o no sirve la receta.
+        La receta es opcional (SPEC 29 de lentes-web): sin `prescription_id` se surte la graduación de cada renglón. Las micas
+        graduadas exigen `glasses_prescription_id` con la esfera de cada ojo y la distancia pupilar (la foto es opcional).
+        `409` si el carrito está vacío, no hay existencias (type `out-of-stock`) o la receta elegida no sirve (otro tipo,
+        rechazada o vencida). `422` si las micas no traen la graduación de armazones o la distancia pupilar.
         `502` si Mercado Pago falla (el apartado se libera y se puede reintentar).
       security:
         - bearerAuth: []
@@ -648,6 +655,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
         "502":
           $ref: "#/components/responses/Problem"
   /v1/checkout/guest:
@@ -658,8 +667,11 @@ paths:
         Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
         guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
         Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
-        `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
-        sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+        Las recetas son opcionales y se registran pendientes de revisión con los valores y/o la foto enviados; las micas graduadas
+        exigen `glasses_prescription_upload` con la esfera de cada ojo y `pd_mm`.
+        `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, o la petición trae
+        sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `422` receta sin foto ni esfera de cada ojo, o micas sin
+        graduación de armazones o distancia pupilar. `429` más de 10 intentos por IP en una hora.
         `503` si la compra como invitado o los pagos no están configurados.
       parameters:
         - $ref: "#/components/parameters/CartToken"
@@ -677,6 +689,8 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+        "422":
           $ref: "#/components/responses/Problem"
         "429":
           $ref: "#/components/responses/Problem"
@@ -919,10 +933,11 @@ paths:
                     items: { $ref: "#/components/schemas/Prescription" }
     post:
       operationId: createPrescription
-      summary: Registra una receta ya subida (queda pendiente de revisión)
+      summary: Registra una receta (queda pendiente de revisión)
       description: |
-        Valida rangos y pasos de 0.25, eje con cilindro, fechas y vigencia, que el archivo sea del cliente y que exista en R2.
-        La revisión clínica es del admin.
+        Necesita la foto (`r2_key`) o la esfera de cada ojo, o ambas (`422` si ninguna). Cuando hay valores valida rangos y pasos
+        de 0.25 y eje con cilindro; cuando hay fechas, que sean coherentes y vigentes; cuando hay foto, que sea del cliente y
+        exista en R2. Médico, cédula y fechas son opcionales. La revisión clínica es del admin.
       security:
         - bearerAuth: []
       requestBody:
@@ -939,6 +954,8 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+        "422":
           $ref: "#/components/responses/Problem"
         "502":
           $ref: "#/components/responses/Problem"
@@ -1050,8 +1067,8 @@ paths:
         Transiciones: `paid` → `preparing` | `cancelled`; `preparing` → `shipped` | `cancelled`; `shipped` → `delivered`.
         `shipped` exige `tracking_carrier` y `tracking_number`. Con el pedido ya enviado se puede corregir la guía sin cambiar el estado.
         Cancelar un pedido que no salió devuelve su existencia al inventario; **no reembolsa**: el reembolso en Mercado Pago es manual (ver docs/ADMIN_ORDERS.md).
-        Un pedido con micas graduadas no pasa a `preparing` sin receta de armazones aprobada y con distancia pupilar.
-        `409` si la transición no es válida, falta la guía, la receta no está lista o el estado cambió mientras tanto.
+        La revisión de la receta ya no bloquea `preparing` (SPEC 29 de lentes-web): solo lo impide una receta de armazones rechazada en un pedido con micas graduadas.
+        `409` si la transición no es válida, falta la guía, la receta de armazones fue rechazada o el estado cambió mientras tanto.
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1227,6 +1244,7 @@ paths:
       description: |
         `delta` con signo (suma o resta, distinto de 0, máx. 100,000). Queda en una bitácora de solo agregar con quién, cuándo y cuánto quedó.
         `409` si la existencia quedaría negativa o por debajo de lo apartado por pedidos sin pagar. Con motivo `other` la nota es obligatoria.
+        `404` si la variante no existe o está eliminada (su historial se sigue pudiendo leer).
         La carga masiva por CSV y la edición de una variante fijan la existencia directamente y **no** pasan por esta bitácora.
       security:
         - bearerAuth: [admin]
@@ -1319,7 +1337,7 @@ paths:
   /v1/admin/home/banners:
     get:
       operationId: adminListHomeBanners
-      summary: Todos los banners, vigentes o no
+      summary: Todos los banners, vigentes o no (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       responses:
@@ -1358,6 +1376,9 @@ paths:
     put:
       operationId: adminReorderHomeBanners
       summary: Fija el orden completo de una ubicación
+      description: >-
+        `banner_ids` debe traer exactamente los banners no eliminados de la ubicación, sin repetir; un id eliminado, ajeno o
+        repetido responde 400.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1421,6 +1442,42 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
+    get:
+      operationId: adminGetHomeBanner
+      summary: Un banner (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Banner
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminHomeBanner" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetHomeBannerActive
+      summary: Activa o desactiva un banner sin tocar sus demás datos
+      description: Activar una celda del mosaico responde 409 si otro banner activo de la misma celda estaría vigente a la vez.
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Banner actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminHomeBanner" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateHomeBanner
       summary: Reemplaza los datos de un banner
@@ -1445,7 +1502,9 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: adminDeleteHomeBanner
-      summary: Borra un banner; el archivo en R2 se conserva
+      summary: "Elimina un banner (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El banner se marca como eliminado y queda inactivo; su archivo en R2 se conserva. No se puede deshacer desde la API.
       security:
         - bearerAuth: [admin]
       responses:
@@ -1516,7 +1575,7 @@ paths:
   /v1/admin/lens-packages:
     get:
       operationId: adminListLensPackages
-      summary: Todos los paquetes de micas, activos o no
+      summary: Todos los paquetes de micas, activos o no (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       responses:
@@ -1555,6 +1614,8 @@ paths:
     put:
       operationId: adminReorderLensPackages
       summary: Fija el orden completo de los paquetes
+      description: >-
+        Debe traer exactamente los paquetes no eliminados, sin repetir; un id eliminado o inexistente responde 400.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1588,9 +1649,56 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
+    get:
+      operationId: adminGetLensPackage
+      summary: Un paquete de micas (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Paquete
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLensPackage" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetLensPackageActive
+      summary: Activa o desactiva un paquete sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Paquete actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLensPackage" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteLensPackage
+      summary: "Elimina un paquete de micas (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El paquete se marca como eliminado y queda inactivo: los carritos que lo tienen lo muestran como no disponible
+        y el checkout los rechaza (409), igual que con uno desactivado; los pedidos lo conservan. Su slug queda libre
+        para otro paquete. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "204":
+          description: Paquete eliminado
+        "404":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateLensPackage
-      summary: Reemplaza los datos de un paquete; se desactiva, no se borra
+      summary: Reemplaza los datos de un paquete (404 si está eliminado)
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1608,10 +1716,12 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
   /v1/admin/lens-treatments:
     get:
       operationId: adminListLensTreatments
-      summary: Todos los tratamientos de micas, activos o no
+      summary: Todos los tratamientos de micas, activos o no (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       responses:
@@ -1649,7 +1759,7 @@ paths:
   /v1/admin/lens-treatments/order:
     put:
       operationId: adminReorderLensTreatments
-      summary: Fija el orden completo de los tratamientos
+      summary: Fija el orden completo de los tratamientos (todos los no eliminados; un id eliminado da 400)
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1683,9 +1793,22 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
+    get:
+      operationId: adminGetLensTreatment
+      summary: Un tratamiento de micas (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Tratamiento
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLensTreatment" }
+        "404":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateLensTreatment
-      summary: Reemplaza los datos de un tratamiento; se desactiva, no se borra
+      summary: Reemplaza los datos de un tratamiento (404 si está eliminado)
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1703,10 +1826,46 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetLensTreatmentActive
+      summary: Activa o desactiva un tratamiento sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Tratamiento actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLensTreatment" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteLensTreatment
+      summary: "Elimina un tratamiento (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El tratamiento se marca como eliminado y queda inactivo. Los pedidos conservan el nombre, el slug y el precio
+        con que se compró; en un carrito, la línea que lo lleva queda como no disponible (igual que con uno inactivo).
+        Su slug queda libre para otro tratamiento. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "204":
+          description: Tratamiento eliminado
+        "404":
+          $ref: "#/components/responses/Problem"
   /v1/admin/catalogs:
     get:
       operationId: adminListCatalogs
-      summary: Todos los catálogos, con valores ocultos y cuántos productos usan cada valor
+      summary: Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor
       security:
         - bearerAuth: [admin]
       responses:
@@ -1724,7 +1883,9 @@ paths:
     post:
       operationId: adminCreateCatalogValue
       summary: Agrega un valor al final de un catálogo descriptivo
-      description: "`400` en `lens_type` y `replacement`, con código inválido o repetido, o con `swatch` faltante o inválido. `404` si el catálogo no existe."
+      description: >-
+        `400` en `lens_type` y `replacement`, con código inválido o repetido (también si el código era de un valor
+        eliminado: no se reutiliza), o con `swatch` faltante o inválido. `404` si el catálogo no existe.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1752,9 +1913,26 @@ paths:
         in: path
         required: true
         schema: { type: string }
+    get:
+      operationId: adminGetCatalogValue
+      summary: Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Valor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogValue" }
+        "404":
+          $ref: "#/components/responses/Problem"
     patch:
       operationId: adminUpdateCatalogValue
       summary: Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema
+      description: >-
+        Edición parcial. Con solo `{ "active": … }` es el interruptor de activar/desactivar del listado (el equivalente
+        a `ActiveInput` de otros recursos): no toca los demás campos. Registra quién y cuándo lo modificó. `404` si el
+        valor no existe o está eliminado.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1774,8 +1952,13 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: adminDeleteCatalogValue
-      summary: Borra un valor que no es de sistema y que ningún producto usa
-      description: "`409` si es de sistema o si lo usa algún producto (el `detail` dice cuántos): en ese caso se oculta."
+      summary: "Elimina un valor que no es de sistema y que ningún producto usa (lógico: is_deleted)"
+      description: >-
+        El valor se marca como eliminado y queda oculto: deja de verse en el admin y en la tienda (también con
+        `include_hidden`), y ya no es válido para productos o variantes. Su código no se libera para un valor nuevo,
+        porque productos, variantes y pedidos guardan el código. `409` si es de sistema o si lo usa algún producto no
+        eliminado (el `detail` dice cuántos): en ese caso se oculta. `404` si no existe o ya estaba eliminado. No se
+        puede deshacer desde la API.
       security:
         - bearerAuth: [admin]
       responses:
@@ -1818,9 +2001,26 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
   /v1/admin/brands:
+    get:
+      operationId: adminListBrands
+      summary: Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Marcas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminBrand" }
     post:
       operationId: adminCreateBrand
-      summary: Crea una marca
+      summary: Crea una marca (activa)
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1833,15 +2033,102 @@ paths:
           description: Marca creada
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Brand" }
+              schema: { $ref: "#/components/schemas/AdminBrand" }
         "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/brands/{id}:
+    get:
+      operationId: adminGetBrand
+      summary: Una marca (404 si no existe o está eliminada)
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Marca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBrand" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: adminUpdateBrand
+      summary: Cambia el nombre y el slug de una marca
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandInput" }
+      responses:
+        "200":
+          description: Marca actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBrand" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetBrandActive
+      summary: Activa o desactiva una marca sin tocar sus demás datos
+      description: >-
+        Una marca inactiva desaparece de la tienda con todos sus productos: sale del listado de marcas y de los filtros,
+        y sus productos dejan el catálogo, la búsqueda, el detalle (404), las facetas y los destacados; no se pueden
+        agregar al carrito ni a favoritos, una línea existente queda `purchasable: false` y el checkout responde 409.
+        Tampoco se ofrece al elegir marca en el admin. Los productos no se modifican (conservan su `active`), el admin
+        los sigue viendo y editando, y al reactivar la marca vuelven. Por la caché del catálogo (`s-maxage=300`) el
+        cambio puede tardar hasta 5 min en verse en la tienda.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Marca actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBrand" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteBrand
+      summary: "Elimina una marca (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        La marca se marca como eliminada y queda inactiva; su nombre y su slug quedan libres para otra marca. Si
+        tiene productos no eliminados (activos o no) responde 409: hay que eliminarlos o cambiarlos de marca antes.
+        No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Marca eliminada
+        "404":
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
   /v1/admin/products:
     get:
       operationId: adminListProducts
-      summary: Productos, incluidos los inactivos
+      summary: Productos, incluidos los inactivos (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1892,6 +2179,58 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
   /v1/admin/products/{id}:
+    get:
+      operationId: adminGetProduct
+      summary: Un producto (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Producto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProduct" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetProductActive
+      summary: Activa o desactiva un producto sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProduct" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteProduct
+      summary: "Elimina un producto (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El producto se marca como eliminado y queda inactivo; sus pedidos lo siguen mostrando. Su slug queda
+        libre para otro producto. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Producto eliminado
+        "404":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateProduct
       summary: "Reemplaza un producto (para retirarlo, active=false)"
@@ -1919,7 +2258,7 @@ paths:
   /v1/admin/variants:
     get:
       operationId: adminListVariants
-      summary: Variantes de un producto, incluidas las inactivas
+      summary: Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado)
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1939,6 +2278,8 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/AdminVariant" }
+        "404":
+          $ref: "#/components/responses/Problem"
     post:
       operationId: adminCreateVariant
       summary: Crea una variante
@@ -1962,9 +2303,64 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
   /v1/admin/variants/{id}:
+    get:
+      operationId: adminGetVariant
+      summary: Una variante (404 si no existe, está eliminada o su producto está eliminado)
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Variante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminVariant" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetVariantActive
+      summary: Activa o desactiva una variante sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Variante actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminVariant" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteVariant
+      summary: "Elimina una variante (lógico: is_deleted; deja de verse en el admin, la tienda y el inventario)"
+      description: >-
+        La variante se marca como eliminada y queda inactiva; los pedidos y el historial de existencias la conservan.
+        Su SKU **no** se libera (los pedidos lo guardan), pero su combinación de parámetros sí. `409` si tiene piezas
+        apartadas por pedidos sin pagar. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Variante eliminada
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateVariant
-      summary: "Reemplaza una variante (el producto no cambia; para retirarla, active=false)"
+      summary: "Reemplaza una variante (el producto no cambia; para retirarla, active=false; 404 si está eliminada)"
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1993,7 +2389,8 @@ paths:
       description: |
         Columnas: `product_slug,sku,sphere,cylinder,axis,addition,dominance,base_curve,diameter,color,price_cents,compare_at_cents,stock,on_demand,active`.
         Requeridas: `product_slug`, `sku`, `base_curve`, `diameter`, `price_cents`, `stock`. Máximo 5 MB y 5,000 filas.
-        Una variante con `on_demand=true` debe llevar `stock=0`.
+        Una variante con `on_demand=true` debe llevar `stock=0`. Un `sku` de una variante eliminada no se reutiliza ni la
+        revive: esa fila falla.
         El encabezado es la fila 1. Si hay errores no se aplica nada y se devuelven por fila.
       security:
         - bearerAuth: [admin]
@@ -2124,6 +2521,7 @@ components:
     AdminHomeBanner:
       allOf:
         - $ref: "#/components/schemas/HomeBanner"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [image_key, position, active, starts_at, ends_at]
           properties:
@@ -2227,6 +2625,7 @@ components:
     AdminLensPackage:
       allOf:
         - $ref: "#/components/schemas/LensPackage"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [position, active]
           properties:
@@ -2262,6 +2661,7 @@ components:
     AdminLensTreatment:
       allOf:
         - $ref: "#/components/schemas/LensTreatment"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [position, active]
           properties:
@@ -2291,7 +2691,8 @@ components:
         slug: { type: string }
     ProductCategory:
       type: string
-      enum: [contact_lens, frame]
+      description: "`solution` son soluciones y gotas: sin graduación ni receta (ver docs/SOLUTIONS.md). El home solo acepta `contact_lens` y `frame`."
+      enum: [contact_lens, frame, solution]
     FrameShape:
       description: Código de un valor del catálogo `frame_shape` (ver `GET /v1/catalogs`). Los valores los administra el admin.
       type: string
@@ -2335,6 +2736,7 @@ components:
     CatalogValue:
       allOf:
         - $ref: "#/components/schemas/CatalogEntry"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [position, system]
           properties:
@@ -2460,6 +2862,7 @@ components:
         total: { type: integer }
         brands:
           type: array
+          description: Solo marcas activas; los productos de una marca inactiva cuentan en total y en los demás valores.
           items:
             type: object
             required: [slug, name, count]
@@ -2565,7 +2968,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Product"
         - type: object
-          required: [images, options, frame_variants, lens_packages, lens_treatments, frame_lead_time_days]
+          required: [images, options, frame_variants, solution_variants, lens_packages, lens_treatments, frame_lead_time_days]
           properties:
             lens_packages:
               description: Paquetes de micas activos; vacío en lentes de contacto o con la venta de armazones desactivada.
@@ -2587,6 +2990,12 @@ components:
               description: Colores a la venta del armazón; vacío en lentes de contacto.
               type: array
               items: { $ref: "#/components/schemas/FrameVariant" }
+            solution_variants:
+              description: >-
+                Presentaciones a la venta de una solución (hoy una por producto); vacío en las demás categorías. Se agregan al
+                carrito con `POST /v1/cart/items` y `eye = both`, sin receta.
+              type: array
+              items: { $ref: "#/components/schemas/Variant" }
     Variant:
       type: object
       required: [id, sku, price_cents, available, in_stock, on_demand]
@@ -2675,6 +3084,14 @@ components:
           properties:
             id: { type: string, format: uuid }
             is_default: { type: boolean }
+    AdminBrand:
+      allOf:
+        - $ref: "#/components/schemas/Brand"
+        - $ref: "#/components/schemas/AuditInfo"
+        - type: object
+          required: [active]
+          properties:
+            active: { type: boolean }
     BrandInput:
       type: object
       required: [name, slug]
@@ -2707,10 +3124,25 @@ components:
     AdminProduct:
       allOf:
         - $ref: "#/components/schemas/Product"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [active]
           properties:
             active: { type: boolean }
+    ActiveInput:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+    AuditInfo:
+      type: object
+      description: Quién y cuándo creó y modificó el registro por última vez (correo del administrador).
+      required: [created_at, created_by_email, updated_at, updated_by_email]
+      properties:
+        created_at: { type: string, format: date-time }
+        created_by_email: { type: string, nullable: true, description: "`null` en registros anteriores a la auditoría" }
+        updated_at: { type: string, format: date-time, nullable: true, description: "`null` si no se ha modificado" }
+        updated_by_email: { type: string, nullable: true }
     VariantInput:
       type: object
       required: [product_id, sku, price_cents, stock, active]
@@ -2733,6 +3165,7 @@ components:
     AdminVariant:
       allOf:
         - $ref: "#/components/schemas/Variant"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [product_id, stock, reserved, active]
           properties:
@@ -2774,7 +3207,7 @@ components:
         line_total_cents: { type: integer, format: int64 }
         available: { type: integer, description: "stock - reserved ahora mismo; con `on_demand` es un tope técnico (9999)" }
         on_demand: { type: boolean, description: "Se surte por pedido" }
-        purchasable: { type: boolean, description: "false si la variante, el producto o el paquete de micas ya no están activos, si el tratamiento se desactivó o ya no aplica a la necesidad, o si el paquete es progresivo y el armazón dejó de ser apto (`progressive_eligible = false`)" }
+        purchasable: { type: boolean, description: "false si la variante, el producto, su marca o el paquete de micas ya no están activos, si el tratamiento se desactivó o ya no aplica a la necesidad, o si el paquete es progresivo y el armazón dejó de ser apto (`progressive_eligible = false`)" }
         category: { $ref: "#/components/schemas/ProductCategory" }
         lens_package:
           type: object
@@ -2836,10 +3269,14 @@ components:
         phone: { type: string, pattern: "^[0-9]{10}$" }
         marketing_opt_in: { type: boolean, default: false }
     GuestPrescriptionInput:
-      type: object
-      required: [r2_key]
-      properties:
-        r2_key: { type: string, description: "Llave devuelta por /v1/guest/prescriptions/upload-url" }
+      description: |
+        Receta del invitado: foto, valores o ambos (foto o esfera de cada ojo). El tipo lo da el campo que la lleva
+        (`prescription_upload` o `glasses_prescription_upload`); `kind` se ignora.
+      allOf:
+        - $ref: "#/components/schemas/PrescriptionFields"
+        - type: object
+          properties:
+            r2_key: { type: string, nullable: true, description: "Llave devuelta por /v1/guest/prescriptions/upload-url; foto opcional" }
     GuestCheckoutInput:
       type: object
       required: [contact, address, captcha_token]
@@ -2849,11 +3286,11 @@ components:
         prescription_upload:
           allOf: [{ $ref: "#/components/schemas/GuestPrescriptionInput" }]
           nullable: true
-          description: Receta de lentes de contacto (solo el archivo)
+          description: Receta de lentes de contacto (opcional)
         glasses_prescription_upload:
           allOf: [{ $ref: "#/components/schemas/GuestPrescriptionInput" }]
           nullable: true
-          description: Receta de armazones (solo el archivo)
+          description: Receta de armazones; obligatoria con micas graduadas (esfera de cada ojo y `pd_mm`)
         captcha_token: { type: string, description: "Token de Cloudflare Turnstile" }
     GuestCheckoutResult:
       type: object
@@ -2932,8 +3369,15 @@ components:
         tracking_number: { type: string, nullable: true }
     Order:
       type: object
-      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items, has_account]
+      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items, has_account, prescriptions]
       properties:
+        prescriptions:
+          type: array
+          maxItems: 2
+          description: |
+            Recetas del pedido (SPEC 28 de lentes-web), con su estado y valores actuales: primero la de lentes de contacto,
+            luego la de armazones. Vacía si el pedido no lleva receta. Nunca trae el archivo.
+          items: { $ref: "#/components/schemas/OrderPrescription" }
         has_account: { type: boolean, description: "true si el pedido es de una cuenta (SPEC 27 de lentes-web)" }
         shipping_address:
           allOf: [{ $ref: "#/components/schemas/ShippingAddress" }]
@@ -2955,6 +3399,29 @@ components:
     RxStatus:
       type: string
       enum: [pending, approved, rejected]
+    OrderPrescription:
+      type: object
+      description: Receta de un pedido sin archivo, cédula ni id (SPEC 28 de lentes-web).
+      required: [kind, status, reject_reason, pd_mm, doctor_name, issued_at, expires_at, has_file, od, os]
+      properties:
+        kind: { $ref: "#/components/schemas/PrescriptionKind" }
+        status: { $ref: "#/components/schemas/RxStatus" }
+        reject_reason: { type: string, nullable: true }
+        pd_mm: { type: number, format: double, nullable: true }
+        doctor_name: { type: string, nullable: true }
+        issued_at: { type: string, format: date, nullable: true }
+        expires_at: { type: string, format: date, nullable: true }
+        has_file: { type: boolean, description: "La receta trae foto o archivo (nunca se expone)" }
+        od: { $ref: "#/components/schemas/OrderPrescriptionEye" }
+        os: { $ref: "#/components/schemas/OrderPrescriptionEye" }
+    OrderPrescriptionEye:
+      type: object
+      required: [sphere, cylinder, axis, addition]
+      properties:
+        sphere: { type: number, format: double, nullable: true }
+        cylinder: { type: number, format: double, nullable: true }
+        axis: { type: integer, nullable: true }
+        addition: { type: string, nullable: true }
     PrescriptionUploadInput:
       type: object
       required: [content_type, size_bytes]
@@ -2970,7 +3437,7 @@ components:
         expires_in: { type: integer, description: Segundos de vigencia de la URL }
     PrescriptionFields:
       type: object
-      required: [od_sphere, os_sphere, issued_at, expires_at, doctor_name]
+      description: Todos los valores son opcionales (SPEC 29 de lentes-web); una receta nueva necesita la foto o la esfera de cada ojo.
       properties:
         kind: { allOf: [{ $ref: "#/components/schemas/PrescriptionKind" }], description: Por defecto `contact_lens`. }
         pd_mm: { type: number, format: double, nullable: true, minimum: 40, maximum: 80, description: Distancia pupilar; solo recetas de armazones. }
@@ -2990,9 +3457,8 @@ components:
       allOf:
         - $ref: "#/components/schemas/PrescriptionFields"
         - type: object
-          required: [r2_key]
           properties:
-            r2_key: { type: string, description: Llave devuelta por upload-url; debe ser del cliente y existir en R2 }
+            r2_key: { type: string, nullable: true, description: "Llave devuelta por upload-url; foto opcional. Si viene, debe ser del cliente y existir en R2" }
     Prescription:
       allOf:
         - $ref: "#/components/schemas/PrescriptionFields"
