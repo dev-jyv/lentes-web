@@ -1,6 +1,6 @@
 # SPEC 30 — Precarga y ayudas de la graduación al comprar
 
-> **Status:** Approved
+> **Status:** Implemented — lentes-web#38
 > **Depends on:** SPEC 13, SPEC 17, SPEC 29
 > **Date:** 2026-12-05
 > **Objective:** Ayudar a elegir la graduación en la ficha de lentes de contacto y en el configurador de micas, precargándola desde la receta guardada del cliente y explicando cada campo con un tooltip.
