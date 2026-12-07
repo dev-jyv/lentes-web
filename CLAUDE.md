@@ -101,6 +101,19 @@ Static UI text lives in `messages/es-MX.json` and is read through i18next, the s
 - `docs/API-GAPS.md`: contract decisions between web and API, and what has not yet been verified end to end.
 - `docs/BRAND.md` and `docs/SECURITY.md`: implemented brand system and security decisions.
 
+## Reviews
+
+- Before every commit, run both on the staged changes and resolve or report their findings:
+  - the `code-review` skill at `high` effort (`/code-review high`);
+  - the `security-audit` skill. It is a user-level skill (`~/.claude/skills/security-audit`), not one pinned in this repo; without it, say so instead of skipping the review.
+- Any other code review (a diff, a branch or a PR) also uses `/code-review high`, and any security question or audit uses `security-audit`.
+- `.claude/hooks/pre-commit-reviews.sh`, wired as a `PreToolUse` hook in `.claude/settings.json`, answers `ask` to Bash commands that call `git [options] commit` directly, so the commit waits until the person confirms the reviews ran. Known limits:
+  - it does not see commits made through git aliases or scripts, nor other commands that create commits (`merge`, `cherry-pick`, `rebase --continue`);
+  - it also asks when `git commit` only appears as text, such as `echo "git commit"`;
+  - in headless runs (`claude -p`) nobody can answer the `ask`, so commits there are refused;
+  - without `jq`, or if `jq` fails, it asks whenever the hook's whole JSON input (command, description, paths) mentions both `git` and `commit`.
+- Before writing or changing any HTML, CSS or client-side JS (components, forms, dialogs, accessibility, performance, dates), search the `modern-web-guidance` skill first and follow what it returns, instead of patterns from memory. It does not apply to backend, tooling, tests or plain copy changes.
+
 ## Conventions
 
 - Code comments, docs and specs are written in Spanish. Commit messages are Conventional Commits in English.
