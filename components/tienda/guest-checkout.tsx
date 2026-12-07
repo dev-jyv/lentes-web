@@ -3,26 +3,25 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, FileCheck2, Lock } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AddressForm } from "@/components/cuenta/address-form";
+import { PrescriptionForm, rxSummary } from "@/components/cuenta/prescription-form";
 import {
-  addressLine, CheckoutSkeleton, EmptyCheckout, StepPanel, Stepper, SummaryContent, type StepKey, type StepState,
+  addressLine, CheckoutSkeleton, EmptyCheckout, micasHref, StepPanel, Stepper, SummaryContent, type StepKey, type StepState,
 } from "@/components/tienda/checkout-form";
 import { useTurnstile } from "@/components/turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  createGuestCheckout, createGuestPrescriptionUploadUrl, getGetCartQueryKey, useGetCart,
-} from "@/lib/api/generated/api";
-import type { GuestContact } from "@/lib/api/generated/model";
+import { createGuestCheckout, getGetCartQueryKey, useGetCart } from "@/lib/api/generated/api";
+import type { GuestContact, GuestPrescriptionInput, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
 import { formatMxn } from "@/lib/format";
 import { readGuestDraft, writeGuestDraft, type GuestDraft } from "@/lib/guest-checkout";
 import { LEGAL_REVIEWED } from "@/lib/legal";
-import { ALLOWED_TYPES, MAX_FILE_BYTES, type AllowedType } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/rich";
 
@@ -79,43 +78,34 @@ function ContactForm({ initial, onDone, onLogin }: { initial?: Contact; onDone: 
   );
 }
 
-// Sube la foto o PDF de la receta a R2 bajo el carrito del invitado; solo queda la llave en memoria.
-function RxUpload({ label, file, onUploaded }: { label: string; file?: string; onUploaded: (key: string, name: string) => void }) {
-  const id = useId();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function upload(f: File | undefined) {
-    setError(null);
-    if (!f) return;
-    if (!ALLOWED_TYPES.includes(f.type as AllowedType)) return setError(t("rx.form.badFileType"));
-    if (f.size > MAX_FILE_BYTES) return setError(t("rx.form.fileTooLarge"));
-    setBusy(true);
-    const up = await createGuestPrescriptionUploadUrl({ content_type: f.type as AllowedType, size_bytes: f.size }).catch(() => null);
-    if (up?.status !== 200) {
-      setBusy(false);
-      return setError((up?.data as Problem | undefined)?.detail ?? t("rx.form.prepareFailed"));
-    }
-    const put = await fetch(up.data.upload_url, { method: "PUT", body: f, headers: { "Content-Type": f.type } }).catch(() => null);
-    setBusy(false);
-    if (!put?.ok) return setError(t("rx.form.uploadFailed"));
-    onUploaded(up.data.r2_key, f.name);
-  }
+// Receta opcional del invitado (SPEC 29): valores, foto o ambos con el mismo formulario de la cuenta. Lo capturado vive
+// solo en el estado del checkout y viaja en POST /v1/checkout/guest; nunca va a sessionStorage.
+function GuestRx({ title, intro, notice, kind, requireGraduation = false, value, onReady }: {
+  title: string; intro: string; notice?: React.ReactNode; kind: PrescriptionKind; requireGraduation?: boolean;
+  value?: GuestPrescriptionInput; onReady: (input: GuestPrescriptionInput | undefined) => void;
+}) {
+  // "Cambiar" vuelve al formulario con los valores capturados (la foto se adjunta de nuevo).
+  const [editing, setEditing] = useState<GuestPrescriptionInput | null>(null);
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {file && (
-        <p className="flex items-center gap-2 rounded-xl bg-blue-soft p-3 text-sm">
-          <FileCheck2 className="size-4 shrink-0 text-blue" aria-hidden="true" />
-          <span className="min-w-0 truncate">{t("checkout.guest.rxReady", { name: file })}</span>
-        </p>
+    <fieldset className="space-y-3">
+      <legend className="mb-1 text-sm font-semibold">{title}</legend>
+      <p className="text-sm text-muted-foreground">{intro}</p>
+      {notice}
+      {value ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-soft p-3 text-sm">
+          <span className="flex min-w-0 items-center gap-2">
+            <FileCheck2 className="size-4 shrink-0 text-blue" aria-hidden="true" />
+            <span className="optic min-w-0">{t("checkout.guest.rxReady", { name: rxSummary(value) })}</span>
+          </span>
+          <Button variant="ghost" onClick={() => { setEditing(value); onReady(undefined); }}>{t("checkout.guest.rxChange")}</Button>
+        </div>
+      ) : (
+        <div className="rounded-xl border p-4">
+          <PrescriptionForm kind={kind} requireGraduation={requireGraduation} initial={editing as Prescription | null}
+            onGuestReady={onReady} />
+        </div>
       )}
-      <Input id={id} type="file" accept={ALLOWED_TYPES.join(",")} disabled={busy} aria-describedby={`${id}-help`}
-        onChange={(e) => void upload(e.target.files?.[0])} />
-      <p id={`${id}-help`} aria-live="polite" className="text-xs text-muted-foreground">
-        {busy ? t("checkout.guest.uploading") : t("checkout.guest.rxHelp")}
-      </p>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </div>
+    </fieldset>
   );
 }
 
@@ -127,7 +117,8 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
   const started = useRef(false);
   // El borrador de la pestaña se lee una vez: este componente solo se monta en el navegador.
   const [draft, setDraft] = useState<GuestDraft>(() => readGuestDraft());
-  const [rx, setRx] = useState<{ lens?: { key: string; name: string }; glasses?: { key: string; name: string } }>({});
+  // Receta de lentes de contacto: valores, "none" ("Continuar sin receta") o sin decidir; la de micas es obligatoria.
+  const [rx, setRx] = useState<{ lens?: GuestPrescriptionInput | "none"; glasses?: GuestPrescriptionInput }>({});
   const [openStep, setOpenStep] = useState<StepKey | null>(null);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<{ step: StepKey; text: string } | null>(null);
@@ -152,10 +143,18 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
   const steps: { key: StepKey; label: string }[] = [
     { key: "contact", label: t("checkout.steps.contact") },
     { key: "address", label: t("checkout.steps.shipping") },
-    ...(needsRx || needsGlassesRx ? [{ key: "prescription" as const, label: t("checkout.steps.prescription") }] : []),
+    ...(needsRx || needsGlassesRx ? [{
+      key: "prescription" as const, label: needsGlassesRx ? t("checkout.steps.prescription") : t("checkout.steps.prescriptionOptional"),
+    }] : []),
     { key: "payment", label: t("checkout.steps.payment") },
   ];
-  const rxDone = (!needsRx || !!rx.lens) && (!needsGlassesRx || !!rx.glasses);
+  const glassesDone = !needsGlassesRx || !!rx.glasses;
+  const rxDone = (!needsRx || rx.lens !== undefined) && glassesDone;
+  const lensInput = needsRx && rx.lens && rx.lens !== "none" ? rx.lens : undefined;
+  const rxSummaryLine = [
+    lensInput ? rxSummary(lensInput) : needsRx && rx.lens === "none" ? t("checkout.rx.none") : null,
+    needsGlassesRx && rx.glasses ? rxSummary(rx.glasses) : null,
+  ].filter(Boolean).join(" / ");
   const complete: Record<StepKey, boolean> = { contact: !!contact, address: !!address, prescription: rxDone, payment: false };
   const openable = (k: StepKey) => steps.slice(0, steps.findIndex((s) => s.key === k)).every((s) => complete[s.key]);
   const current: StepKey = openStep && openable(openStep) ? openStep : (steps.find((s) => !complete[s.key])?.key ?? "payment");
@@ -189,8 +188,8 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     setError(null);
     const res = await createGuestCheckout({
       contact, address,
-      prescription_upload: needsRx && rx.lens ? { r2_key: rx.lens.key } : null,
-      glasses_prescription_upload: needsGlassesRx && rx.glasses ? { r2_key: rx.glasses.key } : null,
+      prescription_upload: lensInput ?? null,
+      glasses_prescription_upload: needsGlassesRx && rx.glasses ? rx.glasses : null,
       captcha_token: turnstile.token ?? "",
     }).catch(() => null);
     turnstile.reset();
@@ -204,8 +203,10 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     // Con sesión abierta en otra pestaña, la página cambia al checkout de la cuenta.
     if (problem.type === "use-account-checkout") return window.location.reload();
     const text = Number(res?.status) === 503 ? t("checkout.errors.paymentsDown") : (problem.detail ?? t("checkout.errors.generic"));
-    // La receta se corrige en su paso; existencias, CAPTCHA y límite de intentos, en Pago.
-    if (res?.status === 409 && /receta/i.test(text) && steps.some((s) => s.key === "prescription")) {
+    // La receta se corrige en su paso (archivo inválido, o micas sin graduación ni DP con 422); existencias, CAPTCHA y
+    // límite de intentos, en Pago.
+    const rxProblem = (res?.status === 409 && /receta/i.test(text)) || res?.status === 422;
+    if (rxProblem && steps.some((s) => s.key === "prescription")) {
       setRx({});
       setError({ step: "prescription", text });
       return go("prescription");
@@ -252,18 +253,28 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
           </StepPanel>
 
           {(needsRx || needsGlassesRx) && (
-            <StepPanel {...panel("prescription", t("checkout.rx.title"))} summary={[rx.lens?.name, rx.glasses?.name].filter(Boolean).join(" / ")}>
-              <p className="text-sm text-muted-foreground">{t("checkout.guest.rxIntro")}</p>
+            <StepPanel {...panel("prescription", needsGlassesRx ? t("checkout.rx.title") : t("checkout.rx.titleOptional"))} summary={rxSummaryLine}>
               {stepError("prescription")}
               {needsRx && (
-                <RxUpload label={needsGlassesRx ? t("checkout.rx.lensesTitle") : t("checkout.guest.rxFile")} file={rx.lens?.name}
-                  onUploaded={(key, name) => setRx((r) => ({ ...r, lens: { key, name } }))} />
+                <GuestRx title={t("checkout.rx.lensesTitleOptional")} intro={t("checkout.guest.rxIntro")} kind="contact_lens"
+                  value={lensInput} onReady={(input) => { setRx((r) => ({ ...r, lens: input })); setOpenStep("prescription"); }} />
               )}
               {needsGlassesRx && (
-                <RxUpload label={needsRx ? t("checkout.rx.framesTitle") : t("checkout.guest.rxFile")} file={rx.glasses?.name}
-                  onUploaded={(key, name) => setRx((r) => ({ ...r, glasses: { key, name } }))} />
+                <GuestRx title={t("checkout.rx.framesTitle")} intro={t("checkout.rx.framesIntro")} kind="glasses" requireGraduation
+                  notice={!rx.glasses && (
+                    <p className="rounded-xl border border-dashed p-4 text-sm">
+                      {rich(t("checkout.rx.framesMissing"), { link: (c) => <Link href={micasHref(cart.items)} className="font-medium text-blue underline">{c}</Link> })}
+                    </p>
+                  )}
+                  value={rx.glasses} onReady={(input) => { setRx((r) => ({ ...r, glasses: input })); setOpenStep("prescription"); }} />
               )}
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {needsRx && (
+                  <Button variant="outline" size="lg" className="px-6" disabled={!glassesDone}
+                    onClick={() => { setError(null); setRx((r) => ({ ...r, lens: "none" })); next("prescription"); }}>
+                    {t("checkout.rx.skip")}
+                  </Button>
+                )}
                 <Button size="lg" className="px-6" disabled={!rxDone} onClick={() => { setError(null); next("prescription"); }}>{t("checkout.continue")}</Button>
               </div>
             </StepPanel>

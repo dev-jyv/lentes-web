@@ -170,7 +170,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       await page.goto("/cuenta/recetas");
       await expect(main.getByRole("heading", { level: 2, name: "Subir una receta" })).toBeVisible();
       await sinScrollHorizontal(page, "recetas");
-      const formulario = main.locator("form").filter({ has: page.locator("input#file") });
+      const formulario = main.locator("form").filter({ has: page.locator("input[type=file]") });
       await expect(
         formulario.locator("xpath=ancestor-or-self::*[contains(concat(' ', normalize-space(@class), ' '), ' ph-no-capture ')]"),
         "recetas dentro de ph-no-capture",
@@ -183,12 +183,15 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(await columnas(formulario.locator(":scope > div.grid").last())).toBe(anchoSm ? 2 : 1);
       if (vp.width >= 640 && vp.width < 768) await anchoMinimoCampos(formulario, "receta");
 
-      // Validar vacio (la comprobacion de archivo ocurre tras validar, y toda escritura esta abortada)
+      // Validar vacio: sin foto ni esferas no se envia (SPEC 29) y toda escritura esta abortada
       await formulario.getByRole("button", { name: "Enviar receta" }).click();
-      await expect(formulario.getByText("Requerido").first()).toBeVisible();
-      await expect(
-        formulario.getByRole("group", { name: "Ojo derecho (OD)" }).getByLabel("Esfera"),
-      ).toHaveAttribute("aria-invalid", "true");
+      await expect(formulario.getByRole("alert")).toHaveText("Agrega la foto de tu receta o la esfera de cada ojo.");
+      // Esfera fuera de paso: error de campo con aria-invalid
+      const esferaOd = formulario.getByRole("group", { name: "Ojo derecho (OD)" }).getByRole("textbox", { name: "Poder (esfera)" });
+      await esferaOd.fill("-2.30");
+      await formulario.getByRole("button", { name: "Enviar receta" }).click();
+      await expect(esferaOd).toHaveAttribute("aria-invalid", "true");
+      await expect(formulario.getByText("Número en pasos de 0.25").first()).toBeVisible();
       for (const err of await formulario.locator("p.text-destructive, p.text-xs.text-destructive").all()) {
         const b = (await err.boundingBox())!;
         expect(b.x).toBeGreaterThanOrEqual(0);

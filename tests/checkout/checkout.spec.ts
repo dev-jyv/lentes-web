@@ -175,21 +175,42 @@ test.describe("con armazón sin receta", () => {
 test.describe("con lentes de contacto", () => {
   test.skip(!LENS, "Define E2E_LENS_SLUG en .env");
 
-  test("pide receta y la preselecciona si la cuenta tiene una utilizable", async ({ page }) => {
+  // SPEC 29: la receta de lentes de contacto es opcional; ninguna se preselecciona y se puede seguir sin ella.
+  test("la receta es opcional, no se preselecciona y se puede continuar sin receta", async ({ page }) => {
     await emptyCart();
     await addLens(LENS!);
     await page.goto("/checkout");
-    const rx = stepHeader(page, "Receta");
+    const rx = stepHeader(page, "Receta \\(opcional\\)");
     await expect(rx).toBeVisible();
     await expect(page.getByRole("list", { name: "Pasos" }).getByRole("listitem")).toHaveCount(3);
-    if (await page.getByText("Sube tu receta").isVisible()) {
-      await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
-      test.skip(true, "La cuenta de prueba no tiene una receta de lentes de contacto utilizable");
-    }
     if ((await rx.getAttribute("aria-expanded")) === "false") await rx.click();
-    await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
-    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(rx).toHaveAttribute("aria-expanded", "true");
+
+    const panel = page.locator("#step-prescription-panel");
+    await expect(panel.getByText("Surtiremos la graduación que elegiste en cada lente.", { exact: false })).toBeVisible();
+    await expect(panel.getByRole("radio", { checked: true })).toHaveCount(0);
+    const continuar = page.getByRole("button", { name: "Continuar", exact: true });
+    await expect(continuar).toBeDisabled();
+    // Ya no saca al cliente del pago: sin enlace a /cuenta/recetas y con "Agregar una receta nueva" dentro del paso.
+    await expect(panel.locator('a[href="/cuenta/recetas"]')).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Agregar una receta nueva" })).toBeVisible();
+
+    // Con recetas utilizables en la cuenta, elegir una habilita Continuar.
+    // BUG (ver tests/checkout-receta-opcional-spec-29/con-sesion-lentes-de-contacto.spec.ts): con el paso abierto por
+    // defecto, elegir la tarjeta lo colapsa y salta a Pago; en ese caso se reabre para seguir.
+    if ((await panel.getByRole("radio").count()) > 0) {
+      // click y no check: check() espera ver el radio marcado, y el paso ya se colapsó.
+      await panel.getByRole("radio").first().click({ force: true });
+      const collapsed = page.locator('#step-prescription-header[aria-expanded="false"]');
+      await expect(continuar.and(page.locator(":enabled")).or(collapsed).first()).toBeVisible();
+      if (await collapsed.isVisible()) await rx.click();
+      await expect(continuar).toBeEnabled();
+    }
+
+    await page.getByRole("button", { name: "Continuar sin receta" }).click();
     await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
     await expect(rx).toContainText("Cambiar");
+    await expect(page.getByText("Sin receta").first()).toBeVisible();
+    await expect(payButton(page)).toBeEnabled();
   });
 });

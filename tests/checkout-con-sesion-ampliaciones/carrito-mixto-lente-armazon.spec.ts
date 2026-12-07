@@ -56,10 +56,10 @@ test.describe("Checkout con sesion: ampliaciones", () => {
     await page.goto("/checkout");
     const bodies = await fakeCheckout(page, 201, { order_id: "e2e", number: 0, total_cents: 0, init_point: MP_INIT_POINT });
 
-    // Paso Receta exigido solo por el lente
+    // Paso "Receta (opcional)" solo por el lente: el armazón "Solo armazón" no lleva micas graduadas (SPEC 29)
     const steps = page.getByRole("list", { name: "Pasos" });
     await expect(steps.getByRole("listitem")).toHaveCount(3);
-    const rx = stepHeader(page, "Receta");
+    const rx = stepHeader(page, "Receta \\(opcional\\)");
     await expect(rx).toBeVisible();
 
     // Resumen lista ambos con subtotal correcto (el resumen lateral solo es visible en escritorio)
@@ -72,22 +72,19 @@ test.describe("Checkout con sesion: ampliaciones", () => {
       await expect(summary.getByText(formatted, { exact: false }).first()).toBeVisible();
     }
 
-    if (await page.getByText("Sube tu receta").isVisible()) {
-      await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
-      test.skip(true, "La cuenta de prueba no tiene una receta de lentes de contacto utilizable");
-    }
-
+    // Ninguna receta preseleccionada; solo se puede seguir eligiendo una o con "Continuar sin receta"
     if ((await rx.getAttribute("aria-expanded")) === "false") await rx.click();
-    await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
-    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Continuar", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: "Continuar sin receta" }).click();
     await expect(stepHeader(page, "Pago")).toHaveAttribute("aria-expanded", "true");
 
-    // El cuerpo del POST incluye address_id y la receta del lente
+    // El cuerpo del POST incluye address_id y va sin receta (la graduación viaja en cada renglón del lente)
     await payButton(page).click();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0]).toMatchObject({
       address_id: expect.any(String),
-      prescription_id: expect.any(String),
+      prescription_id: null,
       glasses_prescription_id: null,
     });
   });

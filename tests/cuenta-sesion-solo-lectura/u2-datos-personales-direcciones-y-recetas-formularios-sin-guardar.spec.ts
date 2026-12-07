@@ -131,26 +131,41 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
     await expect(main.getByRole("heading", { level: 2, name: "Subir una receta" })).toBeVisible();
     await expect.soft(conPhNoCapture(main.getByRole("heading", { level: 1, name: "Mis recetas" })), "recetas dentro de ph-no-capture").toHaveCount(1);
 
-    const formulario = main.locator("form").filter({ has: page.locator("input#file") });
-    await formulario.getByRole("button", { name: "Enviar receta" }).click();
-    // Validación de cliente en español, con aria-invalid en los campos.
-    await expect.soft(formulario.getByText("Requerido").first()).toBeVisible();
-    await expect.soft(formulario.getByText("Número en pasos de 0.25").first()).toBeVisible();
+    const formulario = main.locator("form").filter({ has: page.locator("input[type=file]") });
+    const enviar = formulario.getByRole("button", { name: "Enviar receta" });
     const ojoDerecho = formulario.getByRole("group", { name: "Ojo derecho (OD)" });
-    await expect.soft(ojoDerecho.getByLabel("Esfera")).toHaveAttribute("aria-invalid", "true");
-    await expect.soft(formulario.getByLabel("Fecha de emisión")).toHaveAttribute("aria-invalid", "true");
-    await expect.soft(formulario.getByLabel("Vigente hasta")).toHaveAttribute("aria-invalid", "true");
-    await expect.soft(formulario.getByLabel("Nombre del optometrista")).toHaveAttribute("aria-invalid", "true");
+    const esferaOd = ojoDerecho.getByRole("textbox", { name: "Poder (esfera)" });
 
-    // Formato de eje fuera de rango con una esfera inválida: el mensaje de eje en español.
-    await ojoDerecho.getByLabel("Eje").fill("200");
-    await formulario.getByRole("button", { name: "Enviar receta" }).click();
+    // SPEC 29: médico, cédula y fechas son opcionales; una receta necesita la foto o la esfera de cada ojo.
+    for (const etiqueta of ["Fecha de emisión (opcional)", "Vigente hasta (opcional)", "Nombre del optometrista (opcional)", "Cédula profesional (opcional)"]) {
+      await expect.soft(formulario.getByLabel(etiqueta), `etiqueta ${etiqueta}`).toBeVisible();
+    }
+
+    // Vacío: no se envía y el mensaje del cliente pide foto o esferas (no "Requerido" en médico ni fechas).
+    await enviar.click();
+    await expect.soft(formulario.getByRole("alert")).toHaveText("Agrega la foto de tu receta o la esfera de cada ojo.");
+    await expect.soft(formulario.getByText("Requerido")).toHaveCount(0);
+    await expect.soft(formulario.getByLabel("Fecha de emisión (opcional)")).toHaveAttribute("aria-invalid", "false");
+    await expect.soft(formulario.getByLabel("Nombre del optometrista (opcional)")).toHaveAttribute("aria-invalid", "false");
+
+    // Validación de cliente en español, con aria-invalid en los campos: esfera fuera de paso y médico de una letra.
+    await esferaOd.fill("-2.30");
+    await formulario.getByLabel("Nombre del optometrista (opcional)").fill("A");
+    await enviar.click();
+    await expect.soft(formulario.getByText("Número en pasos de 0.25").first()).toBeVisible();
+    await expect.soft(esferaOd).toHaveAttribute("aria-invalid", "true");
+    await expect.soft(formulario.getByText("Mínimo 2 caracteres")).toBeVisible();
+    await expect.soft(formulario.getByLabel("Nombre del optometrista (opcional)")).toHaveAttribute("aria-invalid", "true");
+
+    // Formato de eje fuera de rango: el mensaje de eje en español.
+    await ojoDerecho.getByRole("textbox", { name: "Eje (Axis)" }).fill("200");
+    await enviar.click();
     await expect.soft(ojoDerecho.getByText("0 a 180")).toBeVisible();
-    await expect.soft(ojoDerecho.getByLabel("Eje")).toHaveAttribute("aria-invalid", "true");
+    await expect.soft(ojoDerecho.getByRole("textbox", { name: "Eje (Axis)" })).toHaveAttribute("aria-invalid", "true");
 
     // 2. Revisar la subida de receta solo abriendo el selector y cancelando
     //    (no se abre el diálogo nativo: se comprueba el input y el texto de formatos y tamaño).
-    const archivo = formulario.locator("input#file");
+    const archivo = formulario.locator("input[type=file]");
     await expect(archivo).toHaveCount(1);
     await expect(archivo).toHaveAttribute("type", "file");
     const accept = (await archivo.getAttribute("accept")) ?? "";
@@ -158,7 +173,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect.soft(accept, `accept incluye ${tipo}`).toContain(tipo);
     }
     // Texto de tamaño máximo y de formato visibles junto al selector.
-    await expect.soft(formulario.getByText("Foto o PDF de tu receta (máx. 10 MB)")).toBeVisible();
+    await expect.soft(formulario.getByText("Foto o PDF de tu receta (opcional, máx. 10 MB)")).toBeVisible();
     // HAL-xx: la lista completa de formatos (JPG, PNG, WebP, PDF) solo aparece como mensaje de error
     // al elegir un archivo inválido; junto al selector solo se lee "Foto o PDF".
     await expect.soft(formulario.getByText(/JPG.*PNG.*WebP/i), "texto de formatos aceptados visible").toBeVisible();

@@ -223,7 +223,8 @@
       "shipping": "Envío",
       "address": "Dirección",
       "prescription": "Receta",
-      "payment": "Pago"
+      "payment": "Pago",
+      "prescriptionOptional": "Receta (opcional)"
     },
     "guest": {
       "title": "Compra como invitado",
@@ -243,11 +244,10 @@
       "marketing": "Quiero recibir promociones y novedades.",
       "toShipping": "Continuar al envío",
       "toNext": "Continuar",
-      "rxIntro": "Sube una foto clara o el PDF de tu receta. La revisamos antes de enviar tu pedido.",
-      "rxFile": "Foto o PDF de tu receta",
-      "rxHelp": "JPG, PNG, WebP o PDF de hasta 10 MB.",
+      "rxIntro": "Si quieres, adjunta tu receta: la foto, los valores o ambos. La revisa un optometrista.",
       "rxReady": "Receta lista: {{name}}",
-      "uploading": "Subiendo tu receta…"
+      "rxWithPhoto": "con foto",
+      "rxChange": "Cambiar"
     },
     "result": {
       "metaTitle": "Resultado del pago",
@@ -284,15 +284,24 @@
       "captcha": "No pudimos verificar que eres una persona. Intenta de nuevo.",
       "notFound": "No encontramos la dirección o la receta. Revísalas e intenta de nuevo.",
       "paymentsDown": "Los pagos no están disponibles por ahora. Intenta más tarde.",
-      "generic": "No pudimos iniciar el pago. Intenta de nuevo."
+      "generic": "No pudimos iniciar el pago. Intenta de nuevo.",
+      "micas": "Tus micas requieren la graduación de cada ojo y la distancia pupilar."
     },
     "rx": {
       "lensesTitle": "Receta de lentes de contacto",
       "title": "Receta",
-      "lensesEmpty": "Tus lentes requieren receta vigente de lentes de contacto.",
       "framesTitle": "Receta de armazones",
-      "framesEmpty": "Tus micas requieren receta vigente de armazones.",
-      "uploadPrompt": "<link>Sube tu receta</link> y regresa aquí."
+      "titleOptional": "Receta (opcional)",
+      "lensesTitleOptional": "Receta de lentes de contacto (opcional)",
+      "lensesIntro": "Surtiremos la graduación que elegiste en cada lente. Si quieres, adjunta tu receta para que un optometrista la revise.",
+      "framesIntro": "Tus micas se fabrican con la graduación de cada ojo y tu distancia pupilar.",
+      "framesMissing": "Tus micas necesitan la graduación de cada ojo y la distancia pupilar. Captúrala aquí o <link>vuelve a configurar tus micas</link>.",
+      "addNew": "Agregar una receta nueva",
+      "cancelNew": "Cancelar",
+      "skip": "Continuar sin receta",
+      "none": "Sin receta",
+      "photoOnly": "Solo foto",
+      "issuedOn": "Receta del {{date}}"
     },
     "summary": "Resumen",
     "priceNote": "Confirmamos precios y existencias al pagar; el total final puede variar por envío.",
@@ -491,16 +500,15 @@
       "chooseNeed": "Elige una necesidad visual para continuar.",
       "chooseTreatment": "Elige un tratamiento para continuar.",
       "chooseRx": "Elige cómo nos darás tu receta para continuar.",
-      "uploadFirst": "Sube tu receta o elige «La elijo al pagar» para continuar.",
+      "uploadFirst": "Guarda tu graduación o elige «La capturo al pagar» para continuar.",
       "rx": {
         "intro": "Tus micas se fabrican con una receta de armazones; una de lentes de contacto no sirve.",
-        "upload": "Subir mi receta",
-        "uploadHint": "La revisamos antes de mandar tus micas a fabricar.",
-        "later": "La elijo al pagar",
-        "laterHint": "Al pagar eliges una receta guardada o subes una nueva.",
-        "signIn": "<link>Inicia sesión</link> para subir tu receta. Al volver conservamos lo que elegiste.",
-        "sessionExpired": "Tu sesión expiró. <link>Inicia sesión</link> de nuevo para subir tu receta; conservamos lo que elegiste.",
-        "uploaded": "Recibimos tu receta. Al pagar la encontrarás seleccionada."
+        "upload": "Capturar mi graduación ahora",
+        "uploadHint": "La graduación de cada ojo y tu distancia pupilar; la foto de tu receta es opcional.",
+        "later": "La capturo al pagar",
+        "laterHint": "Al pagar eliges una receta guardada o capturas tu graduación y distancia pupilar.",
+        "sessionExpired": "Tu sesión expiró. <link>Inicia sesión</link> de nuevo para guardar tu graduación; conservamos lo que elegiste.",
+        "uploaded": "Guardamos tu graduación. Al pagar la encontrarás seleccionada."
       }
     }
   },
@@ -583,7 +591,8 @@
     "fiveDigits": "5 dígitos",
     "tenDigits": "10 dígitos",
     "max200": "Máximo 200 caracteres",
-    "max80": "Máximo 80 caracteres"
+    "max80": "Máximo 80 caracteres",
+    "min2": "Mínimo 2 caracteres"
   },
   "orders": {
     "shipTo": "Envío a",
@@ -646,35 +655,59 @@
     "copied": "Guía copiada",
     "notFound": "No encontramos este pedido.",
     "boxes_one": "{{count}} caja de lentes de contacto",
-    "boxes_other": "{{count}} cajas de lentes de contacto"
+    "boxes_other": "{{count}} cajas de lentes de contacto",
+    "rx": {
+      "title": "Receta",
+      "rejectReason": "Motivo: {{reason}}",
+      "photoOnly": "Recibimos tu receta en foto; el optometrista la revisa con la imagen",
+      "tableLabel": "Graduación por ojo",
+      "eye": "Ojo",
+      "sphere": "Esfera",
+      "cylinder": "Cilindro",
+      "axis": "Eje",
+      "addition": "Adición",
+      "od": "OD",
+      "os": "OI",
+      "odFull": "Ojo derecho",
+      "osFull": "Ojo izquierdo",
+      "axisValue": "{{value}}°",
+      "pd": "Distancia pupilar",
+      "pdValue": "{{value}} mm",
+      "doctor": "Médico",
+      "issuedAt": "Fecha de emisión",
+      "expiresAt": "Vigente hasta"
+    }
   },
   "rx": {
     "form": {
       "unavailable": "Las recetas no están disponibles por ahora. Intenta más tarde.",
       "badFileType": "Usa JPG, PNG, WebP o PDF.",
       "fileTooLarge": "El archivo pesa más de 10 MB.",
-      "fileRequired": "Sube una foto o PDF de tu receta.",
       "prepareFailed": "No pudimos preparar la subida. Intenta de nuevo.",
       "uploadFailed": "No pudimos subir el archivo. Intenta de nuevo.",
       "saveFailed": "No pudimos guardar tu receta.",
       "kind": "Tipo de receta",
-      "file": "Foto o PDF de tu receta (máx. 10 MB)",
+      "file": "Foto o PDF de tu receta (opcional, máx. 10 MB)",
       "fileHelp": "Formatos: JPG, PNG, WebP o PDF.",
       "rightEye": "Ojo derecho (OD)",
       "leftEye": "Ojo izquierdo (OI)",
-      "sphere": "Esfera",
+      "sphere": "Poder (esfera)",
       "cylinder": "Cilindro",
-      "axis": "Eje",
+      "axis": "Eje (Axis)",
       "addition": "Adición",
       "pd": "Distancia pupilar en mm (opcional)",
       "pdHint": "Si tu receta no la trae, te la pediremos antes de fabricar tus micas.",
-      "issuedAt": "Fecha de emisión",
-      "expiresAt": "Vigente hasta",
-      "doctor": "Nombre del optometrista",
+      "issuedAt": "Fecha de emisión (opcional)",
+      "expiresAt": "Vigente hasta (opcional)",
+      "doctor": "Nombre del optometrista (opcional)",
       "license": "Cédula profesional (opcional)",
       "sent": "Receta enviada. La revisaremos pronto.",
       "sending": "Enviando…",
-      "submit": "Enviar receta"
+      "submit": "Enviar receta",
+      "photoOrSpheres": "Agrega la foto de tu receta o la esfera de cada ojo.",
+      "pdRequired": "Distancia pupilar en mm",
+      "pdRequiredHint": "Viene en tu receta; si no la trae, pídela a tu optometrista.",
+      "useIt": "Usar esta receta"
     },
     "empty": "Aún no has subido recetas.",
     "eyes": "OD {{od}} · OI {{os}}",
@@ -682,7 +715,26 @@
     "pd": "DP {{value}} mm",
     "rejectReason": "Motivo: {{reason}}",
     "expired": "Vencida",
+    "help": {
+      "what": "Qué es {{field}}",
+      "sphere": "Poder: Qué tan borroso ves de lejos o de cerca.",
+      "cylinder": "Cilindro: Cuánta deformación tiene tu ojo.",
+      "axis": "Eje (Axis): La dirección de esa deformación.",
+      "addition": "Adición: El aumento extra para ver de cerca (lentes multifocales).",
+      "dominance": "Dominancia (D o N): Qué ojo usa la graduación de lejos (D) y cuál la de cerca (N).",
+      "baseCurve": "Curva base (BC): Qué tan curvo es el lente para que se ajuste a tu ojo.",
+      "diameter": "Diámetro (DIA): El tamaño del lente."
+    },
+    "prefill": {
+      "using": "Usamos tu receta del {{date}}.",
+      "choose": "Receta para precargar",
+      "none": "No usar receta",
+      "option": "{{doctor}} · {{date}}",
+      "optionNoDoctor": "Receta del {{date}}",
+      "unavailable": "Tu receta tiene {{field}} {{value}}, que este producto no maneja."
+    },
     "selector": {
+      "choose": "Elige",
       "chooseRx": "Elige tu graduación.",
       "checking": "Consultando…",
       "comboUnavailable": "Esta combinación no está disponible.",

@@ -63,26 +63,38 @@ test.describe("Checkout como invitado (SPEC-24/25)", () => {
     await page.getByLabel("Referencias de entrega").fill("Portón negro");
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
 
-    // 1. En el paso Receta subir un .txt, un archivo demasiado grande y luego una imagen pequena valida.
+    // 1. En el paso Receta (opcional) elegir un .txt, un archivo demasiado grande y luego una imagen pequena valida.
+    // Desde SPEC 29 el archivo se valida al elegirlo y se sube al pulsar "Usar esta receta" (foto, valores o ambos).
     await expect(page.locator("#step-prescription-header")).toHaveAttribute("aria-expanded", "true");
-    const input = page.getByLabel("Foto o PDF de tu receta");
+    const panel = page.locator("#step-prescription-panel");
+    const input = panel.getByLabel("Foto o PDF de tu receta");
+    const usar = panel.getByRole("button", { name: "Usar esta receta" });
     const continuar = page.getByRole("button", { name: "Continuar", exact: true });
+    await expect(continuar).toBeDisabled();
 
-    // Tipo invalido: error y no sube.
+    // Tipo invalido: error junto al campo y no sube; sin foto valida ni esferas, "Usar esta receta" no envia nada.
     await input.setInputFiles({ name: "nota.txt", mimeType: "text/plain", buffer: Buffer.from("hola") });
-    await expect(page.getByRole("alert").filter({ hasText: "Usa JPG, PNG, WebP o PDF." })).toBeVisible();
+    // El error del archivo es su propia alerta junto al campo; la del formulario se filtra por texto.
+    await expect(panel.getByText("Usa JPG, PNG, WebP o PDF.")).toBeVisible();
+    await usar.click();
+    await expect(panel.getByRole("alert").filter({ hasText: "Agrega la foto de tu receta o la esfera de cada ojo." })).toBeVisible();
     await expect(continuar).toBeDisabled();
 
     // Demasiado grande (> 10 MB): error y no sube.
     await input.setInputFiles({ name: "grande.png", mimeType: "image/png", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
-    await expect(page.getByRole("alert").filter({ hasText: "El archivo pesa más de 10 MB." })).toBeVisible();
+    await expect(panel.getByText("El archivo pesa más de 10 MB.")).toBeVisible();
+    await usar.click();
+    await expect(panel.getByRole("alert").filter({ hasText: "Agrega la foto de tu receta o la esfera de cada ojo." })).toBeVisible();
     await expect(continuar).toBeDisabled();
     expect(urlRequests).toBe(0);
     expect(puts).toBe(0);
 
-    // Imagen pequena valida: sube y avanza a Pago.
+    // Imagen pequena valida: sube al usarla y avanza a Pago.
     await input.setInputFiles({ name: "receta.png", mimeType: "image/png", buffer: PNG_1X1 });
-    await expect(page.getByText("Receta lista: receta.png")).toBeVisible();
+    await expect(panel.getByText("Usa JPG, PNG, WebP o PDF.")).toHaveCount(0);
+    await expect(panel.getByText("El archivo pesa más de 10 MB.")).toHaveCount(0);
+    await usar.click();
+    await expect(page.getByText("Receta lista: con foto")).toBeVisible();
     expect(urlRequests).toBe(1);
     expect(puts).toBe(1);
     await expect(continuar).toBeEnabled();
