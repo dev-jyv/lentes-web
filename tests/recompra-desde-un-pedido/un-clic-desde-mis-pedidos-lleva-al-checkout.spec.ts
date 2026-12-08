@@ -49,14 +49,15 @@ const lineaCarrito = (i: number) => ({
 
 const carritoVacio = { items: [], subtotal_cents: 0, item_count: 0, frame_lead_time_days: null, cart_token: null };
 
-// `lineasAntes`: líneas que ya tenía el carrito antes de la recompra (0: va directo al pago; más: a revisar el carrito).
+// `lineasAntes`: líneas de otros productos que ya tenía el carrito (0: va directo al pago; más: a revisar el carrito).
+// `previas`: líneas explícitas que el carrito trae siempre (p. ej. las de este mismo pedido).
 // Tras la recompra se suma la línea del pedido. El checkout y el carrito no dependen de la cuenta real.
-async function simular(page: Page, reorder: { status: number; body: object }, lineasAntes = 0) {
+async function simular(page: Page, reorder: { status: number; body: object }, lineasAntes = 0, previas: object[] = []) {
   const llamadas = { reorder: 0 };
   await page.route(/\/cart(\?.*)?$/, (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     const n = lineasAntes + (llamadas.reorder > 0 ? 1 : 0);
-    const items = Array.from({ length: n }, (_, i) => lineaCarrito(i));
+    const items = [...previas, ...Array.from({ length: n }, (_, i) => lineaCarrito(i + 10))];
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...carritoVacio, items }) });
   });
   await page.route(/\/me\/orders(\?.*)?$/, (route) => {
@@ -93,7 +94,7 @@ test.describe("Recompra en un clic", () => {
 
     await expect(page).toHaveURL(/\/checkout$/);
     // El carrito ya viene recargado: el checkout nunca dice que está vacío
-    await expect(page.getByRole("main")).toContainText("Lente E2E 0");
+    await expect(page.getByRole("main")).toContainText("Lente E2E 10");
     await expect(page.getByText(EMPTY_CHECKOUT)).toHaveCount(0);
     expect(llamadas.reorder).toBe(1);
   });
@@ -118,10 +119,15 @@ test.describe("Recompra en un clic", () => {
     expect(llamadas.reorder).toBe(1);
   });
 
-  test("Con la sesión vencida, la recompra lleva al login y vuelve a Mis pedidos", async ({ page }) => {
-    await simular(page, { status: 401, body: { title: "Unauthorized", status: 401, detail: "Sesión vencida" } });
+  test("Con la sesión vencida y sin poder renovarla, lleva al login y vuelve a Mis pedidos", async ({ page }) => {
+    const llamadas = await simular(page, { status: 401, body: { title: "Unauthorized", status: 401, detail: "Sesión vencida" } });
     await page.goto("/cuenta/pedidos?estado=entregados");
-    // signOut() revoca la sesión en Supabase: se simula para no invalidar la sesión compartida de la suite.
+    // La renovación y el cierre de sesión van a Supabase: se simulan para no rotar ni revocar la sesión compartida.
+    let renovo = 0;
+    await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, (route) => {
+      renovo++;
+      return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" }) });
+    });
     let cerroSesion = false;
     await page.route(/\/auth\/v1\/logout/, (route) => { cerroSesion = true; return route.fulfill({ status: 204 }); });
     // Se intercepta /login para ver el destino exacto.
@@ -132,7 +138,10 @@ test.describe("Recompra en un clic", () => {
     });
     await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
     await expect.poll(() => destino).toContain("/login?next=%2Fcuenta%2Fpedidos%3Festado%3Dentregados");
+    expect(renovo).toBe(1);
     expect(cerroSesion).toBe(true);
+    // Sin renovar no se repite el POST
+    expect(llamadas.reorder).toBe(1);
   });
 
   test("Mientras una recompra corre, los demás botones de la lista quedan bloqueados", async ({ page }) => {
@@ -215,35 +224,77 @@ test.describe("Recompra en un clic", () => {
     await expect(page.getByText("Agregamos tu pedido. Revisa tu carrito antes de pagar.")).toBeVisible();
   });
 
-  test("Si la recompra no responde a tiempo, lleva al carrito sin ofrecer reintento", async ({ page }) => {
+  test("Si la recompra no responde a tiempo, avisa y deja reintentar (repetir no duplica)", async ({ page }) => {
     test.setTimeout(90_000);
     await simular(page, { status: 200, body: { added: 1, unavailable: [] } });
     let posts = 0;
     await page.route(`**/me/orders/${ORDER_ID}/reorder`, async (route) => {
       posts++;
-      await new Promise((r) => setTimeout(r, 17_000));
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ added: 1, unavailable: [] }) }).catch(() => undefined);
+      if (posts === 1) {
+        await new Promise((r) => setTimeout(r, 17_000));
+        return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }).catch(() => undefined);
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ added: 1, unavailable: [] }) });
     });
     await page.goto("/cuenta/pedidos");
-    await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
-    await expect(page).toHaveURL(/\/carrito$/, { timeout: 30_000 });
-    await expect(page.getByText("No recibimos respuesta a tiempo. Revisa tu carrito: tu pedido pudo haberse agregado.")).toBeVisible();
-    expect(posts).toBe(1);
+    const boton = tarjeta(page).getByRole("button", { name: "Volver a pedir" });
+    await boton.click();
+    await expect(tarjeta(page).getByText("No recibimos respuesta a tiempo. Intenta de nuevo.")).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/cuenta\/pedidos$/);
+    await expect(boton).toBeEnabled();
+    // El reintento funciona y lleva al pago
+    await boton.click();
+    await expect(page).toHaveURL(/\/checkout$/);
+    expect(posts).toBe(2);
   });
 
-  test("Con un error de pasarela (504), lleva al carrito sin ofrecer reintento", async ({ page }) => {
+  test("Con un error de pasarela (504), avisa y deja reintentar", async ({ page }) => {
     const llamadas = await simular(page, { status: 504, body: { title: "Gateway Timeout", status: 504 } });
+    await page.goto("/cuenta/pedidos");
+    const boton = tarjeta(page).getByRole("button", { name: "Volver a pedir" });
+    await boton.click();
+    await expect(tarjeta(page).getByText("No pudimos preparar tu carrito. Intenta de nuevo.")).toBeVisible();
+    await expect(boton).toBeEnabled();
+    await expect(page).toHaveURL(/\/cuenta\/pedidos$/);
+    expect(llamadas.reorder).toBe(1);
+  });
+
+  test("Repetir la recompra tras volver atrás sigue yendo al pago (las líneas del mismo pedido no cuentan)", async ({ page }) => {
+    // El carrito ya trae la línea de este pedido (misma clave, mismo ojo, no más cajas): no es "otro artículo"
+    const llamadas = await simular(page, { status: 200, body: { added: 1, unavailable: [] } }, 0, [
+      { ...lineaCarrito(0), sku: "E2E-LENS-1", eye: "right", quantity: 2 },
+    ]);
+    await page.goto("/cuenta/pedidos");
+    await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
+    await expect(page).toHaveURL(/\/checkout$/);
+    expect(llamadas.reorder).toBe(1);
+  });
+
+  test("Más cajas de las pedidas en el carrito cuentan como otro artículo", async ({ page }) => {
+    await simular(page, { status: 200, body: { added: 1, unavailable: [] } }, 0, [
+      { ...lineaCarrito(0), sku: "E2E-LENS-1", eye: "right", quantity: 6 },
+    ]);
     await page.goto("/cuenta/pedidos");
     await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
     await expect(page).toHaveURL(/\/carrito$/);
-    await expect(page.getByText("No recibimos respuesta a tiempo. Revisa tu carrito: tu pedido pudo haberse agregado.")).toBeVisible();
-    expect(llamadas.reorder).toBe(1);
+    await expect(page.getByText("Tu carrito ya tenía otros artículos: revísalo antes de pagar.")).toBeVisible();
+  });
+
+  test("El aviso de resultado parcial sobrevive al cambio de filtro", async ({ page }) => {
+    await simular(page, { status: 200, body: { added: 1, unavailable: [{ product_name: "Producto agotado E2E", reason: "out_of_stock" }] } });
+    await page.goto("/cuenta/pedidos");
+    await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
+    await expect(tarjeta(page).getByText("Producto agotado E2E: agotado")).toBeVisible();
+    await page.getByRole("button", { name: "En curso" }).click();
+    await expect(tarjeta(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Todos" }).click();
+    await expect(tarjeta(page).getByText("Producto agotado E2E: agotado")).toBeVisible();
+    await expect(tarjeta(page).getByRole("button", { name: "Volver a pedir" })).toHaveCount(0);
   });
 
   test("Sin conexión, avisa y el botón queda disponible para reintentar", async ({ page, context }) => {
     await simular(page, { status: 200, body: { added: 1, unavailable: [] } });
-    // setOffline deja navigator.onLine en false: el POST ni siquiera se envía. Por si se enviara, se aborta
-    // (Playwright responde las rutas simuladas aunque el contexto esté sin conexión).
+    // Playwright responde las rutas simuladas aunque el contexto esté sin conexión: el POST se aborta a mano.
     let intentos = 0;
     await page.route(`**/me/orders/${ORDER_ID}/reorder`, (route) => { intentos++; return route.abort("internetdisconnected"); });
     await page.goto("/cuenta/pedidos");
@@ -251,11 +302,38 @@ test.describe("Recompra en un clic", () => {
     await expect(boton).toBeEnabled();
     await context.setOffline(true);
     await boton.click();
-    await expect(tarjeta(page).getByText("No pudimos preparar tu carrito. Intenta de nuevo.")).toBeVisible();
+    await expect(tarjeta(page).getByText("No recibimos respuesta a tiempo. Intenta de nuevo.")).toBeVisible();
     await expect(boton).toBeEnabled();
     await expect(page).toHaveURL(/\/cuenta\/pedidos$/);
-    expect(intentos).toBe(0);
+    expect(intentos).toBe(1);
     await context.setOffline(false);
+  });
+
+  test("Una línea igual a un renglón no disponible cuenta como otro artículo", async ({ page }) => {
+    // El carrito ya trae el lente del pedido, pero la recompra lo devuelve agotado: esa línea es de antes
+    await simular(page, {
+      status: 200,
+      // `added` 1: otro renglón sí entró, así que sin la corrección se ofrecería pagar
+      body: { added: 1, unavailable: [{ product_name: "Lente de prueba E2E", reason: "out_of_stock" }] },
+    }, 0, [{ ...lineaCarrito(0), sku: "E2E-LENS-1", eye: "right", quantity: 2 }]);
+    await page.goto("/cuenta/pedidos");
+    await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
+    const alerta = tarjeta(page).getByRole("alert").filter({ hasText: "Algunos artículos no se pudieron agregar:" });
+    await expect(alerta).toBeVisible();
+    await expect(alerta.getByRole("link", { name: "Pagar lo disponible" })).toHaveCount(0);
+    await expect(alerta).toContainText("Tu carrito ya tenía otros artículos");
+  });
+
+  test("Al volver con Atrás desde el carrito, el aviso viejo no reaparece", async ({ page }) => {
+    await simular(page, { status: 200, body: { added: 1, unavailable: [{ product_name: "Producto agotado E2E", reason: "out_of_stock" }] } });
+    await page.goto("/cuenta/pedidos");
+    await tarjeta(page).getByRole("button", { name: "Volver a pedir" }).click();
+    await tarjeta(page).getByRole("link", { name: "Revisar el carrito" }).click();
+    await expect(page).toHaveURL(/\/carrito$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/cuenta\/pedidos$/);
+    await expect(tarjeta(page).getByRole("button", { name: "Volver a pedir" })).toBeEnabled();
+    await expect(tarjeta(page).getByText("Producto agotado E2E: agotado")).toHaveCount(0);
   });
 
   test("Si la recompra falla, avisa y el botón queda disponible para reintentar", async ({ page }) => {

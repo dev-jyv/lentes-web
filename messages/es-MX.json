@@ -180,7 +180,7 @@
     "reviewCart": "Revisar el carrito",
     "cartHadItems": "Agregamos tu pedido. Tu carrito ya tenía otros artículos: revísalo antes de pagar.",
     "reviewBeforePay": "Agregamos tu pedido. Revisa tu carrito antes de pagar.",
-    "slowCheckCart": "No recibimos respuesta a tiempo. Revisa tu carrito: tu pedido pudo haberse agregado.",
+    "noResponse": "No recibimos respuesta a tiempo. Intenta de nuevo.",
     "currentPrices": "Agregamos tu pedido con los precios y la existencia de hoy."
   },
   "cart": {

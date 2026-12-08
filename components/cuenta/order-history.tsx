@@ -67,7 +67,8 @@ export function OrderHistory() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  // Mientras una recompra corre, cambiar de filtro desmontaría su tarjeta y perdería el aviso o la navegación.
+  // Mientras una recompra corre, cambiar de filtro desmontaría su tarjeta y perdería la navegación. Los avisos
+  // (resultado parcial, error) sí sobreviven al cambio de filtro: viven fuera de la tarjeta.
   const reordering = useReorderLocked();
   const current: Filter = (params.get("estado") as Filter) in filters ? (params.get("estado") as Filter) : "todos";
   const { data, isLoading, isError, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({

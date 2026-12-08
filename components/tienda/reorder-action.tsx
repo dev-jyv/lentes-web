@@ -3,47 +3,71 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { getCart, getGetCartQueryKey, reorderOrder } from "@/lib/api/generated/api";
-import type { UnavailableItem } from "@/lib/api/generated/model";
+import { getCart, getGetCartQueryKey, getGetOrderQueryKey, getOrder, reorderOrder } from "@/lib/api/generated/api";
+import type { Order } from "@/lib/api/generated/model";
 import { t } from "@/lib/i18n";
+import { PENDING_TOAST_KEY } from "@/lib/pending-toast";
+import { type CartBefore, NO_NOTICE, type ReorderResult as Result, reorderNotices } from "@/lib/reorder-notices";
 import { createClient } from "@/lib/supabase/client";
 
 const reasonLabel = { out_of_stock: t("reorder.reason.outOfStock"), discontinued: t("reorder.reason.discontinued"), not_reorderable: t("reorder.reason.notReorderable") } as const;
-// Si la navegación cliente no termina (chunk que no carga, red lenta), se hace una navegación completa:
-// el botón nunca se reactiva tras una recompra exitosa, así que no hay segundo clic que duplique el carrito.
+// Si la navegación cliente no termina (chunk que no carga, red lenta), se hace una navegación completa.
 const NAV_TIMEOUT_MS = 10_000;
 // Tope por petición: una red que no responde no deja todos los botones bloqueados.
 const REQUEST_TIMEOUT_MS = 15_000;
 
-// Una sola recompra a la vez en toda la página, desde el clic hasta que termina la navegación:
-// dos tarjetas no deben llenar el mismo carrito ni competir por la navegación.
+// Candado compartido por todos los botones de la página: una sola recompra a la vez, desde el clic hasta que
+// termina la navegación, para que dos tarjetas no compitan por el carrito ni por la navegación.
+// Los avisos por pedido viven en lib/reorder-notices.ts.
 let owner: symbol | null = null;
+let navTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const lock = {
-  take: (id: symbol) => { if (owner) return false; owner = id; listeners.forEach((l) => l()); return true; },
-  release: (id: symbol) => { if (owner !== id) return; owner = null; listeners.forEach((l) => l()); },
-  subscribe: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; },
+  take: (id: symbol) => { if (owner) return false; owner = id; notify(); return true; },
+  release: (id: symbol) => { if (owner !== id) return; owner = null; notify(); },
 };
+const setNotice = reorderNotices.set;
+
+// Al volver con Atrás a una página guardada en la caché del navegador (bfcache) tras la navegación completa,
+// nada se desmonta: se suelta el candado y se cancela el temporizador, que si no volvería a navegar.
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    if (navTimer) clearTimeout(navTimer);
+    navTimer = null;
+    owner = null;
+    notify();
+  });
+}
 
 // Verdadero mientras alguna recompra de la página está en curso (p. ej. para bloquear los filtros de la lista).
 export function useReorderLocked() {
-  return useSyncExternalStore(lock.subscribe, () => owner !== null, () => false);
+  return useSyncExternalStore(subscribe, () => owner !== null, () => false);
 }
 
-// Estado del carrito antes de la recompra: "unknown" si no se pudo leer.
-type CartBefore = "empty" | "items" | "unknown";
-type Result = { added: number; unavailable: UnavailableItem[]; cartBefore: CartBefore };
-// "unknown": el POST no respondió a tiempo; el servidor pudo haber agregado el pedido, así que no se ofrece reintento.
-type Outcome = { kind: "login" } | { kind: "unknown" } | { kind: "error"; message: string } | { kind: "ok"; result: Result };
+// Líneas del carrito que no son de este pedido: otro producto u ojo, o más cajas de las pedidas. Las líneas que
+// dejó una recompra anterior del mismo pedido no cuentan, así que volver atrás y repetir sigue yendo al pago.
+// Solo se comparan los renglones que la recompra puede volver a agregar (lentes de contacto sin paquete): un
+// armazón igual en el carrito nunca lo puso la recompra, así que es de antes.
+// Los renglones que volvieron no disponibles tampoco: la recompra no los tocó, así que una línea igual es de antes.
+function otherLines(cart: { sku: string; eye: string; quantity: number }[], order: Order, unavailable: string[]) {
+  const reorderable = order.items.filter(
+    (o) => o.category === "contact_lens" && o.lens_package_name == null && !unavailable.includes(o.product_name),
+  );
+  return cart.filter((c) => !reorderable.some((o) => o.sku === c.sku && o.eye === c.eye && c.quantity <= o.quantity));
+}
 
-// Recompra en un clic: copia el pedido al carrito y lleva directo al pago si el carrito estaba vacío
-// (entonces solo trae lo del pedido). Si ya tenía algo, o no se pudo leer, lleva a revisarlo con un aviso.
-// La idea de "vacío" se toma del carrito antes del clic: tras un resultado parcial el botón se oculta, así que
-// un segundo clic no confunde las líneas recién agregadas con artículos previos.
-// Si algo del pedido no se pudo agregar, se queda en la página para avisar.
+type Outcome = { kind: "login" } | { kind: "error"; message: string } | { kind: "ok"; result: Result };
+
+// Recompra en un clic: copia el pedido al carrito y lleva directo al pago si el carrito no trae nada más que este
+// pedido. Si trae otras cosas, o no se pudo leer, lleva a revisarlo con un aviso. Si algo del pedido no se pudo
+// agregar, se queda en la página para avisar. Repetir la recompra es seguro: la API solo asegura una cantidad
+// mínima por renglón y nunca suma, así que cualquier fallo se puede reintentar.
 export function useReorder(orderId: string) {
   const router = useRouter();
   const pathname = usePathname();
@@ -51,18 +75,21 @@ export function useReorder(orderId: string) {
   const queryClient = useQueryClient();
   const [id] = useState(() => Symbol("reorder"));
   const locked = useReorderLocked();
-  const mine = useSyncExternalStore(lock.subscribe, () => owner === id, () => false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mine = useSyncExternalStore(subscribe, () => owner === id, () => false);
+  const notice = useSyncExternalStore(reorderNotices.subscribe, () => reorderNotices.get(orderId), () => NO_NOTICE);
   useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
+    if (owner === id && navTimer) { clearTimeout(navTimer); navTimer = null; }
     lock.release(id);
   }, [id]);
 
-  function go(href: string) {
+  function go(href: string, message?: string) {
+    if (message) toast(message);
     router.push(href);
-    timer.current = setTimeout(() => window.location.assign(href), NAV_TIMEOUT_MS);
+    navTimer = setTimeout(() => {
+      // El aviso se guarda para mostrarlo tras la recarga: los toasts viven en memoria.
+      if (message) { try { sessionStorage.setItem(PENDING_TOAST_KEY, message); } catch { /* sin almacenamiento */ } }
+      window.location.assign(href);
+    }, NAV_TIMEOUT_MS);
   }
 
   // Deja en caché el carrito ya con el pedido, para que /checkout y /carrito no pinten el carrito anterior.
@@ -87,42 +114,57 @@ export function useReorder(orderId: string) {
       .catch(() => { void queryClient.invalidateQueries({ queryKey }); });
   }
 
-  // Resultado incierto: no se lee el carrito ahora (el servidor puede seguir escribiendo); se marca viejo para que
-  // /carrito lo pida al montar.
-  async function unknown(): Promise<Outcome> {
-    const queryKey = getGetCartQueryKey();
-    // Una lectura en curso guardaría el carrito anterior como fresco y anularía la invalidación.
-    await queryClient.cancelQueries({ queryKey });
-    await queryClient.invalidateQueries({ queryKey, refetchType: "none" });
-    return { kind: "unknown" };
+  // El pedido suele estar ya en caché (detalle, /recompra); en la lista se pide una vez.
+  async function loadOrder() {
+    return queryClient
+      .fetchQuery({
+        queryKey: getGetOrderQueryKey(orderId),
+        networkMode: "always",
+        queryFn: async () => {
+          const r = await getOrder(orderId, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+          if (r.status !== 200) throw new Error(`order ${r.status}`);
+          return r;
+        },
+      })
+      .then((r) => r.data, () => null);
+  }
+
+  async function postReorder() {
+    const res = await reorderOrder(orderId, { method: "POST", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    // 401 no está en el contrato de esta operación, pero llega si el token venció. Se intenta renovar la sesión una
+    // vez y repetir (repetir es seguro); solo si sigue rechazado se manda a iniciar sesión.
+    if ((res.status as number) !== 401) return res;
+    const { error } = await createClient().auth.refreshSession();
+    if (error) return res;
+    return reorderOrder(orderId, { method: "POST", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   }
 
   const mutation = useMutation({
     // Sin conexión TanStack pausaría la mutación con el candado tomado; así falla al momento y ofrece reintento.
     networkMode: "always",
     mutationFn: async (): Promise<Outcome> => {
-      // El carrito se lee antes: lo que traiga ya no es del pedido. Si no se puede leer, se trata como no vacío.
-      const before = await getCart({ signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => null);
-      const cartBefore: CartBefore = before?.status !== 200 ? "unknown" : before.data.items.length === 0 ? "empty" : "items";
-      // Sin conexión el POST no sale: se avisa con reintento sin riesgo de duplicar. Se mira antes de enviarlo:
-      // después, un corte a medio camino no dice si el servidor ya copió el pedido.
-      if (typeof navigator !== "undefined" && !navigator.onLine) return { kind: "error", message: t("reorder.prepareFailed") };
+      // El carrito se lee antes: lo que traiga y no sea de este pedido es de antes. Si no se puede leer, "unknown".
+      const [before, order] = await Promise.all([
+        getCart({ signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => null),
+        loadOrder(),
+      ]);
       let res;
       try {
-        res = await reorderOrder(orderId, { method: "POST", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        res = await postReorder();
       } catch {
-        // Ya se envió (o pudo enviarse): tiempo agotado, conexión cortada o respuesta ilegible.
-        // El servidor pudo haber copiado el pedido, así que no se ofrece reintento.
-        return unknown();
+        // Tiempo agotado, conexión cortada o respuesta ilegible: el carrito pudo cambiar, se marca viejo.
+        void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+        return { kind: "error", message: t("reorder.noResponse") };
       }
-      // Errores de pasarela: la API pudo haber respondido detrás de ellos.
-      if ([502, 503, 504].includes(res.status as number)) return unknown();
-      // 401 no está en el contrato de esta operación, pero llega si la sesión venció.
       if ((res.status as number) === 401) return { kind: "login" };
       if (res.status !== 200) {
+        void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
         const detail = (res.data as { detail?: string } | undefined)?.detail;
         return { kind: "error", message: detail || t("reorder.prepareFailed") };
       }
+      const unavailable = res.data.unavailable.map((u) => u.product_name);
+      const cartBefore: CartBefore =
+        before?.status !== 200 || !order ? "unknown" : otherLines(before.data.items, order, unavailable).length === 0 ? "empty" : "items";
       await refreshCart();
       return { kind: "ok", result: { ...res.data, cartBefore } };
     },
@@ -130,46 +172,39 @@ export function useReorder(orderId: string) {
 
   function run() {
     if (!lock.take(id)) return;
-    setError(null);
-    setResult(null);
+    setNotice(orderId, NO_NOTICE);
     // Callbacks de mutate(): no corren si el componente ya se desmontó (el cliente se fue a otra página).
     mutation.mutate(undefined, {
       onSuccess: (out) => {
         if (out.kind === "login") {
           const qs = search.toString();
           const here = qs ? `${pathname}?${qs}` : pathname;
-          // La API rechazó el token: se cierra la sesión local para que /login no rebote de vuelta (GUEST_ONLY).
+          // La sesión no se pudo renovar: se cierra la local para que /login no rebote de vuelta (GUEST_ONLY).
           void createClient().auth.signOut({ scope: "local" }).catch(() => undefined)
             .finally(() => go(`/login?next=${encodeURIComponent(here)}`));
           return;
         }
-        if (out.kind === "unknown") {
-          toast(t("reorder.slowCheckCart"));
-          return go("/carrito");
-        }
         if (out.kind === "error") {
           lock.release(id);
-          return setError(out.message);
+          return setNotice(orderId, { error: out.message, result: null });
         }
         if (out.result.unavailable.length > 0) {
           lock.release(id);
-          return setResult(out.result);
+          return setNotice(orderId, { error: null, result: out.result });
         }
         if (out.result.cartBefore !== "empty") {
-          toast(out.result.cartBefore === "items" ? t("reorder.cartHadItems") : t("reorder.reviewBeforePay"));
-          return go("/carrito");
+          return go("/carrito", out.result.cartBefore === "items" ? t("reorder.cartHadItems") : t("reorder.reviewBeforePay"));
         }
-        toast(t("reorder.currentPrices"));
-        go("/checkout");
+        go("/checkout", t("reorder.currentPrices"));
       },
       onError: () => {
         lock.release(id);
-        setError(t("reorder.prepareFailed"));
+        setNotice(orderId, { error: t("reorder.prepareFailed"), result: null });
       },
     });
   }
 
-  return { run, busy: mine, blocked: locked, error, result };
+  return { run, busy: mine, blocked: locked, error: notice.error, result: notice.result };
 }
 
 // Aviso de lo que no se pudo agregar. Pagar lo disponible solo si el carrito trae únicamente lo del pedido.
