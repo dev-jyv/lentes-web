@@ -167,14 +167,21 @@
     "notFound": "No encontramos este pedido. <link>Ver catálogo</link>",
     "prepareFailed": "No pudimos preparar tu carrito. Intenta de nuevo.",
     "title": "Vuelve a pedir tus lentes",
-    "note": "Pedido {{folio}}. Los precios y la existencia se confirman al agregar: pueden haber cambiado.",
+    "note": "Pedido {{folio}}. Lo agregamos a tu carrito y, si no trae nada más, te llevamos al pago. Los precios y la existencia son los de hoy: pueden haber cambiado.",
     "frames_one": "{{count}} armazón",
     "frames_other": "{{count}} armazones",
     "boxes_one": "{{count}} caja",
     "boxes_other": "{{count}} cajas",
     "previousPrice": "Antes {{price}}",
     "someUnavailable": "Algunos artículos no se pudieron agregar:",
-    "goToCart": "Ir al carrito con lo disponible"
+    "cta": "Volver a pedir",
+    "preparing": "Preparando tu pedido…",
+    "payAvailable": "Pagar lo disponible",
+    "reviewCart": "Revisar el carrito",
+    "cartHadItems": "Agregamos tu pedido. Tu carrito ya tenía otros artículos: revísalo antes de pagar.",
+    "reviewBeforePay": "Agregamos tu pedido. Revisa tu carrito antes de pagar.",
+    "slowCheckCart": "No recibimos respuesta a tiempo. Revisa tu carrito: tu pedido pudo haberse agregado.",
+    "currentPrices": "Agregamos tu pedido con los precios y la existencia de hoy."
   },
   "cart": {
     "metaTitle": "Carrito",

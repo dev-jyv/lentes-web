@@ -61,7 +61,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
 
       // Listado: sin desborde y botones de la tarjeta dentro del viewport (el alto >= 44 px va en su propio test)
       await sinScrollHorizontal(page, "/cuenta/pedidos");
-      const botones = page.getByRole("main").locator('li a[href^="/cuenta/pedidos/"], li a[href^="/recompra/"]');
+      const botones = page.getByRole("main").locator('li a[href^="/cuenta/pedidos/"], li button:has-text("Volver a pedir")');
       for (const b of await botones.all()) {
         const box = (await b.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(-1);
@@ -125,13 +125,13 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       for (const d of dds) expect(await d.textContent()).toMatch(/\$|gratis/i);
 
       // Boton de recompra >= 44 px (solo existe si el pedido es recomprable)
-      const recompra = main.getByRole("link", { name: "Volver a pedir" });
+      const recompra = main.getByRole("button", { name: "Volver a pedir" });
       if (await recompra.count()) {
         const b = (await recompra.first().boundingBox())!;
         expect(b.height).toBeGreaterThanOrEqual(44);
 
-        // /recompra/[id]: solo vista previa, sin pulsar "Agregar al carrito" (su alto >= 44 px va en su propio test)
-        const destino = (await recompra.first().getAttribute("href"))!;
+        // /recompra/[id] (enlace del correo): solo vista previa, sin pulsar "Volver a pedir" (su alto >= 44 px va en su propio test)
+        const destino = `/recompra/${new URL(page.url()).pathname.split("/").pop()}`;
         await page.goto(destino);
         await expect(page.getByRole("heading", { level: 1, name: "Vuelve a pedir tus lentes" })).toBeVisible({ timeout: 20_000 });
         await sinScrollHorizontal(page, "vista previa de recompra");
@@ -140,7 +140,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
           expect(lb.x).toBeGreaterThanOrEqual(-1);
           expect(lb.x + lb.width).toBeLessThanOrEqual(ancho + 1);
         }
-        const agregar = page.getByRole("button", { name: "Agregar al carrito" });
+        const agregar = page.getByRole("button", { name: "Volver a pedir" });
         await expect(agregar).toBeVisible();
         const ab = (await agregar.boundingBox())!;
         expect(ab.x + ab.width).toBeLessThanOrEqual(ancho + 1);
@@ -174,7 +174,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       await page.setViewportSize({ width: ancho, height: 844 });
       const escrituras = vigilarEscrituras(page);
       await abrirPedidos(page);
-      const botones = page.getByRole("main").locator('li a[href^="/cuenta/pedidos/"], li a[href^="/recompra/"]');
+      const botones = page.getByRole("main").locator('li a[href^="/cuenta/pedidos/"], li button:has-text("Volver a pedir")');
       for (const b of await botones.all()) {
         const box = (await b.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -182,16 +182,16 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       expect(escrituras).toEqual([]);
     });
 
-    test(`U3 Recompra, boton Agregar al carrito >= 44 px a ${ancho}px`, async ({ page }) => {
+    test(`U3 Recompra, boton Volver a pedir >= 44 px a ${ancho}px`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 844 });
       const escrituras = vigilarEscrituras(page);
       await irAlDetalle(page, await abrirPedidos(page));
-      const recompra = page.getByRole("main").getByRole("link", { name: "Volver a pedir" });
+      const recompra = page.getByRole("main").getByRole("button", { name: "Volver a pedir" });
       test.skip((await recompra.count()) === 0, "El primer pedido no es recomprable");
-      // Solo vista previa: NUNCA se pulsa "Agregar al carrito"
-      await page.goto((await recompra.first().getAttribute("href"))!);
+      // Solo vista previa: NUNCA se pulsa "Volver a pedir" (escribiría en el carrito real)
+      await page.goto(`/recompra/${new URL(page.url()).pathname.split("/").pop()}`);
       await expect(page.getByRole("heading", { level: 1, name: "Vuelve a pedir tus lentes" })).toBeVisible({ timeout: 20_000 });
-      const agregar = page.getByRole("button", { name: "Agregar al carrito" });
+      const agregar = page.getByRole("button", { name: "Volver a pedir" });
       await expect(agregar).toBeVisible();
       const ab = (await agregar.boundingBox())!;
       expect(ab.height).toBeGreaterThanOrEqual(44);

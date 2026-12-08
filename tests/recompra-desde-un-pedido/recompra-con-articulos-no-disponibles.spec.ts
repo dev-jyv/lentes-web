@@ -46,6 +46,7 @@ test.describe("Recompra desde un pedido", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
+          added: 0,
           unavailable: [
             { product_name: "Producto agotado E2E", reason: "out_of_stock" },
             { product_name: "Producto descontinuado E2E", reason: "discontinued" },
@@ -56,7 +57,7 @@ test.describe("Recompra desde un pedido", () => {
     });
 
     await page.goto(`/recompra/${ORDER_ID}`);
-    await page.getByRole("button", { name: "Agregar al carrito" }).click();
+    await page.getByRole("button", { name: "Volver a pedir" }).click();
 
     // Alerta con cada motivo en español
     // Se filtra por texto: Next también expone un role="alert" (route announcer)
@@ -69,10 +70,10 @@ test.describe("Recompra desde un pedido", () => {
       alerta.getByText("Micas a medida E2E: las micas se fabrican a medida; elígelo de nuevo en su ficha"),
     ).toBeVisible();
 
-    // Enlace Ir al carrito presente y botón de agregar oculto
-    // El Button de base-ui renderizado como <a> expone role="button", no "link"
-    await expect(alerta.locator("a", { hasText: "Ir al carrito con lo disponible" })).toHaveAttribute("href", "/carrito");
-    await expect(page.getByRole("button", { name: "Agregar al carrito" })).toHaveCount(0);
+    // Sin renglones agregados (`added` 0) solo se ofrece revisar el carrito; el botón de recompra se oculta
+    await expect(alerta.getByRole("link", { name: "Revisar el carrito" })).toHaveAttribute("href", "/carrito");
+    await expect(alerta.getByRole("link", { name: "Pagar lo disponible" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Volver a pedir" })).toHaveCount(0);
 
     // No se navega automáticamente
     await expect(page).toHaveURL(new RegExp(`/recompra/${ORDER_ID}$`));

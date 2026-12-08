@@ -33,7 +33,7 @@ const pedidoSimulado = {
 };
 
 test.describe("Recompra desde un pedido", () => {
-  test("Recompra exitosa lleva al carrito", async ({ page }) => {
+  test("Recompra exitosa desde el enlace del correo lleva al checkout", async ({ page }) => {
     // 1. Sesión (R3, con respaldo). Interceptar GET /me/orders/{id} y POST /me/orders/{id}/reorder (200, unavailable vacío); abrir /recompra/<id falso>.
     let reorderLlamadas = 0;
     await page.route(`**/me/orders/${ORDER_ID}`, (route) => {
@@ -42,7 +42,13 @@ test.describe("Recompra desde un pedido", () => {
     });
     await page.route(`**/me/orders/${ORDER_ID}/reorder`, (route) => {
       reorderLlamadas++;
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ unavailable: [] }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ added: 1, unavailable: [] }) });
+    });
+
+    // El carrito tras la recompra solo trae lo del pedido: se va directo al pago (sin depender del carrito real).
+    await page.route(/\/cart(\?.*)?$/, (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], subtotal_cents: 0, item_count: 0, frame_lead_time_days: null, cart_token: null }) });
     });
 
     await page.goto(`/recompra/${ORDER_ID}`);
@@ -55,11 +61,11 @@ test.describe("Recompra desde un pedido", () => {
     await expect(page.getByText(/Antes\s+\$450/)).toBeVisible();
     await expect(page.getByText("Esf -2.75 · Cil -0.50 · Eje 90°")).toBeVisible();
 
-    // Botón Agregar al carrito habilitado y al pulsar navega a /carrito
-    const agregar = page.getByRole("button", { name: "Agregar al carrito" });
+    // Un clic en "Volver a pedir" copia el pedido al carrito y lleva directo al pago
+    const agregar = page.getByRole("button", { name: "Volver a pedir" });
     await expect(agregar).toBeEnabled();
     await agregar.click();
-    await expect(page).toHaveURL(/\/carrito$/);
+    await expect(page).toHaveURL(/\/checkout$/);
 
     // El carrito real no se modifica porque reorder está interceptado
     expect(reorderLlamadas).toBe(1);
