@@ -101,6 +101,26 @@ Static UI text lives in `messages/es-MX.json` and is read through i18next, the s
 - `docs/API-GAPS.md`: contract decisions between web and API, and what has not yet been verified end to end.
 - `docs/BRAND.md` and `docs/SECURITY.md`: implemented brand system and security decisions.
 
+## Reviews
+
+- Before every commit, run both on the staged changes and resolve or report their findings:
+  - the `code-review` skill at `high` effort (`/code-review high`);
+  - the `security-audit` skill. It is a user-level skill (`~/.claude/skills/security-audit`), not one pinned in this repo; without it, say so instead of skipping the review.
+- Any other code review (a diff, a branch or a PR) also uses `/code-review high`, and any security question or audit uses `security-audit`.
+- `.claude/hooks/pre-commit-reviews.sh`, wired as a `PreToolUse` hook in `.claude/settings.json`, enforces this without prompting the person. It answers `deny` to a Bash command that commits unless the `git` of that commit carries the assignment `CLAUDE_REVIEWS_DONE=1` right before it, in the same segment (`CLAUDE_REVIEWS_DONE=1 git commit ...`; with `&&`, each commit needs its own). Claude adds it only after both reviews ran on what is staged. The decision lives in `pre-commit-reviews.jq`:
+  - heredoc bodies and `#` comments are dropped, then quoted text (`'...'`, `"..."`, `$'...'`) is masked, except a single quoted word (`"git"`) and double-quoted text that holds `$(...)` or a backtick (bash runs those), and escapes are resolved (`g\it` is `git`) in one left-to-right pass;
+  - the command is split into segments on `;`, `&`, `|` and newlines;
+  - a segment commits when `git` sits in command position (also after `(`, `{`, `!`, `time`, `timeout N`, `nice`, `env`, `command`, `exec`, `nohup`, `xargs`, `if`, `then`...) and the word `commit` follows, unless the segment starts with a git whose subcommand does not commit (`log`, `show`, `status`, `add`, `push`, `branch`, `reset`, `help`...). Inside `$(...)` or backticks, the `git ... commit` must sit in that same substitution. Every such commit needs its own declaration, which may also follow `$(` or precede `command git`;
+  - an exact match of `git [global options] commit` outside quotes also counts, and the number of those matches cannot exceed the declared commits;
+  - `git commit` inside quotes is blocked only when a shell runs that text (`sh -c '...'`, `bash`, `eval`, `ssh`, `sudo`, `git submodule foreach`, `git rebase -x`...), unless the command also has a declared `git commit`. Mentions in `grep`, `echo` or a PR body pass.
+- Known limits of the hook. Its goal is to stop Claude from forgetting the reviews, not to resist commands obfuscated on purpose:
+  - the assignment is a declaration, not proof: the hook cannot check that the reviews really ran;
+  - it does not see commits made through git aliases, scripts, variables (`$g commit`), split words (`com""mit`), nor other commands that create commits (`pull`, `merge`, `cherry-pick`, `revert`, `am`, `rebase --continue`);
+  - a quoted `git commit` rides along with a declared `git commit` in the same command, and a quoted one whose option values hold spaces (`sh -c 'git -C ${D:-a b} commit'`) is not seen;
+  - a command that runs a shell and also mentions a quoted `git commit` as plain text is blocked; rephrase it or pass the text in a file;
+  - without `jq`, or if `jq` fails on the input, it falls back to a coarse check: it blocks when the hook's JSON input mentions both `git` and `commit`, unless the command itself starts with `CLAUDE_REVIEWS_DONE=1 git`.
+- Before writing or changing any HTML, CSS or client-side JS (components, forms, dialogs, accessibility, performance, dates), search the `modern-web-guidance` skill first and follow what it returns, instead of patterns from memory. It does not apply to backend, tooling, tests or plain copy changes.
+
 ## Conventions
 
 - Code comments, docs and specs are written in Spanish. Commit messages are Conventional Commits in English.
