@@ -1,31 +1,29 @@
 #!/bin/sh
-# Hook PreToolUse (Bash): antes de un `git commit`, pide confirmar que corrieron
+# Hook PreToolUse (Bash): un `git commit` solo pasa cuando Claude declara que ya corrieron
 # /code-review high y security-audit sobre los cambios staged (CLAUDE.md, «Reviews»).
-# Responde `ask`: el commit espera la confirmación de la persona; no se ejecuta solo.
+# Sin la declaración responde `deny` con la instrucción; no le pide nada a la persona.
+# La declaración es el prefijo CLAUDE_REVIEWS_DONE=1 delante del git del mismo segmento
+# (`CLAUDE_REVIEWS_DONE=1 git commit ...`); git ignora la variable.
+# La decisión la toma pre-commit-reviews.jq.
 
-reason='Regla del proyecto (CLAUDE.md, «Reviews»): antes de este commit deben haber corrido /code-review high y security-audit sobre los cambios staged, con sus hallazgos resueltos o reportados. Confirma solo si ya corrieron.'
-ask() {
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"%s"}}\n' "$reason"
+reason='Regla del proyecto (CLAUDE.md, «Reviews»): antes de commitear corre /code-review high y el skill security-audit sobre los cambios staged y resuelve o reporta sus hallazgos. Cuando hayan corrido, repite el comando con el prefijo CLAUDE_REVIEWS_DONE=1 delante de cada git commit (por ejemplo: CLAUDE_REVIEWS_DONE=1 git commit ...). Si el comando no hace un commit y solo menciona esas palabras, reformúlalo (por ejemplo git[ ]commit en una búsqueda) o pasa el texto en un archivo.'
+deny() {
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"
   exit 0
 }
 
 input=$(cat)
 
-# Sin jq no se puede leer el comando: falla cerrado y pregunta si el JSON (completo) menciona git y commit.
-if ! command -v jq >/dev/null 2>&1; then
-  printf '%s' "$input" | grep -q 'git' && printf '%s' "$input" | grep -q 'commit' && ask
-  exit 0
-fi
+# Sin jq (o si jq falla) no se puede leer el comando: heurística gruesa sobre el JSON completo.
+# Bloquea si menciona git y commit, salvo que el comando empiece con la declaración delante de git.
+fallback() {
+  printf '%s' "$input" | grep -q 'git' || exit 0
+  printf '%s' "$input" | grep -q 'commit' || exit 0
+  printf '%s' "$input" | grep -Eq '"command"[[:space:]]*:[[:space:]]*"CLAUDE_REVIEWS_DONE=1[[:space:]]+git[[:space:]]' && exit 0
+  deny
+}
+command -v jq >/dev/null 2>&1 || fallback
 
-# Una sola línea: une las continuaciones con `\` y cambia los saltos de línea por espacios.
-# Si jq falla (JSON roto), falla cerrado como sin jq.
-cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // "" | gsub("\\\\\n"; " ") | gsub("\n"; " ")') || ask
-
-# `git` como palabra (también /usr/bin/git, $(git, `git, "git), opciones globales con o sin valor
-# (-C/-c/--git-dir/--work-tree/--namespace llevan valor: con comillas, $(...) o sin espacios) y luego `commit`.
-q="'"
-val="([^[:space:]\"$q]|\"[^\"]*\"|$q[^$q]*$q|\\\$\\([^)]*\\))+"
-re="(^|[^[:alnum:]_.-])git([[:space:]]+(-C|-c|--git-dir|--work-tree|--namespace)[[:space:]]+$val|[[:space:]]+-[^[:space:]]+)*[[:space:]]+commit([[:space:];&|)<>\`\"$q]|\$)"
-
-printf '%s\n' "$cmd" | grep -Eq "$re" && ask
+decision=$(printf '%s' "$input" | jq -r -f "$(dirname "$0")/pre-commit-reviews.jq" 2>/dev/null) || fallback
+[ "$decision" = deny ] && deny
 exit 0
