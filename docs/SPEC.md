@@ -47,7 +47,7 @@ El cliente entra a tutienda.com; Cloudflare filtra el tráfico, sirve el fronten
 | R2 | Bucket público para fotos (img.tutienda.com) y bucket privado para recetas | Sin costo de salida; el navegador sube directo con URL prefirmada |
 | API en Go (Railway) | Catálogo, carrito, checkout, pedidos, recetas, webhooks, recordatorios | Binario pequeño, poca RAM, despliegue con Dockerfile |
 | Supabase | PostgreSQL + Auth | Un solo servicio gratuito para datos y login |
-| Mercado Pago | Cobro y notificación de pagos | Métodos de pago locales en México |
+| Mercado Pago | Cobro y notificación de pagos | Pasarela local en México: tarjeta, saldo y crédito de Mercado Pago |
 | Resend | Correos transaccionales | 3,000 correos gratis al mes |
 | Sentry y PostHog | Errores y analítica en web y API | Planes gratuitos amplios |
 

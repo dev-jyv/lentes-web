@@ -808,7 +808,7 @@
     "failed": "Tu pago no se completó",
     "confirming": "Confirmando tu pago…",
     "order": "Pedido",
-    "delayNote": "Esto puede tardar unos segundos. Si Mercado Pago revisa tu pago, puede tardar más.",
+    "delayNote": "Esto puede tardar unos minutos en reflejarse.",
     "keepShopping": "Seguir comprando",
     "backToCart": "Volver al carrito",
     "unitPrice": "{{quantity}} × {{price}}",

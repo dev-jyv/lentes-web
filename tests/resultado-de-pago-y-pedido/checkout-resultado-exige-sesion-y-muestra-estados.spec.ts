@@ -69,7 +69,7 @@ test.describe("Resultado de pago y pedido", () => {
       await mockOrder(page, { status: "pending_payment" });
       await page.goto(`/checkout/resultado?external_reference=${ORDER_ID}`);
       await expect(main.getByRole("heading", { level: 1, name: "Confirmando tu pago…" })).toBeVisible();
-      await expect(main.getByText("Esto puede tardar unos segundos.", { exact: false })).toBeVisible();
+      await expect(main.getByText("Esto puede tardar unos minutos", { exact: false })).toBeVisible();
       await expect(main.getByRole("button", { name: "Volver al carrito" })).toHaveAttribute("href", "/carrito");
 
       // 4. Estado fallido (cancelado): mensaje de pago no completado y enlace al carrito.
