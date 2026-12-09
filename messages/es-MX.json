@@ -542,7 +542,7 @@
     "promises": {
       "prescription": "Receta revisada antes del envío",
       "reorder": "Reposición en un clic",
-      "payment": "Pago seguro con tarjeta o Mercado Pago"
+      "payment": "Pago seguro con Mercado Pago"
     },
     "hero": {
       "lenses": {
