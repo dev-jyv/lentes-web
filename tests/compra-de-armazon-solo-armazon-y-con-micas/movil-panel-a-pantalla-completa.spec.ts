@@ -72,7 +72,7 @@ test.describe("Compra de armazon: solo armazon y con micas", () => {
       await sinScrollHorizontal();
 
       if (await panel.getByRole("heading", { name: "Ingresa tu receta" }).isVisible()) {
-        await panel.locator("label").filter({ hasText: "La elijo al pagar" }).click();
+        await panel.locator("label").filter({ hasText: "La capturo al pagar" }).click();
       } else {
         await tarjetas.first().click();
       }

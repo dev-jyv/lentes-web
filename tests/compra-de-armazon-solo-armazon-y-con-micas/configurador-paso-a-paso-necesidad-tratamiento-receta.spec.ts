@@ -95,7 +95,7 @@ test.describe("Compra de armazon: solo armazon y con micas", () => {
     await expect(panel.getByRole("progressbar", { name: "Avance" })).toHaveAttribute("aria-valuenow", "1");
     await expect(resumen.locator("dt")).toHaveCount(3);
 
-    // Volver a avanzar. Si la necesidad pide receta, hay un tercer paso con "La elijo al pagar".
+    // Volver a avanzar. Si la necesidad pide receta, hay un tercer paso con "La capturo al pagar".
     await panel.getByRole("button", { name: "Continuar" }).click();
     await expect(panel.getByRole("heading", { name: "Elige tu tratamiento" })).toBeVisible();
     const pideReceta = (await panel.getByText(/^Paso 2 de 3$/).count()) > 0;
@@ -104,11 +104,15 @@ test.describe("Compra de armazon: solo armazon y con micas", () => {
       await expect(panel.getByRole("heading", { name: "Ingresa tu receta" })).toBeVisible();
       await expect(panel.getByText("Paso 3 de 3")).toBeVisible();
 
-      await panel.getByRole("button", { name: "Continuar" }).click();
+      // En el último paso el botón ya es "Agregar al carrito"; sin elegir cómo dar la receta solo muestra el aviso
+      // (no llega a escribir en el carrito).
+      await panel.getByRole("button", { name: "Agregar al carrito" }).click();
       await expect(panel.getByRole("alert")).toHaveText("Elige cómo nos darás tu receta para continuar.");
 
-      await panel.locator("label").filter({ hasText: "La elijo al pagar" }).click();
-      await expect(panel.getByText("Al pagar eliges una receta guardada o subes una nueva.")).toBeVisible();
+      // SPEC 29: sin sesión solo se ofrece "La capturo al pagar"; capturar la graduación aquí es solo con sesión.
+      await expect(panel.locator("label").filter({ hasText: "Capturar mi graduación ahora" })).toHaveCount(0);
+      await panel.locator("label").filter({ hasText: "La capturo al pagar" }).click();
+      await expect(panel.getByText("Al pagar eliges una receta guardada o capturas tu graduación y distancia pupilar.")).toBeVisible();
       // Último paso: el botón ya es "Agregar al carrito" (no se pulsa: no se escribe en el carrito).
       await expect(panel.getByRole("button", { name: "Agregar al carrito" })).toBeEnabled();
       await expect(panel.getByRole("button", { name: "Continuar" })).toHaveCount(0);

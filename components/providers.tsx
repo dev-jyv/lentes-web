@@ -1,7 +1,9 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { CatalogProvider } from "@/components/catalog-provider";
 import { CartDrawerProvider } from "@/components/tienda/cart-drawer";
 import { Toaster } from "@/components/ui/sonner";
@@ -10,6 +12,8 @@ import type { PublicCatalogs } from "@/lib/api/generated/model";
 import { clearCartToken, getCartToken } from "@/lib/cart-token";
 import { env } from "@/lib/env";
 import { clearOrderTokens } from "@/lib/guest-checkout";
+import { takePendingToast } from "@/lib/pending-toast";
+import { reorderNotices } from "@/lib/reorder-notices";
 import { createClient } from "@/lib/supabase/client";
 
 let merging = false;
@@ -50,6 +54,15 @@ export function Providers({ catalogs, children }: { catalogs: PublicCatalogs | n
     });
     return () => data.subscription.unsubscribe();
   }, [client]);
+  // Los avisos de recompra son de la página donde se dieron: cada cambio de ruta (no de filtro) los descarta.
+  const pathname = usePathname();
+  useEffect(() => reorderNotices.clear(), [pathname]);
+  // Aviso pendiente de una navegación completa (p. ej. el respaldo de la recompra). El efecto de <Toaster>, que es
+  // hijo, ya corrió y está suscrito.
+  useEffect(() => {
+    const message = takePendingToast();
+    if (message) toast(message);
+  }, []);
   return (
     <QueryClientProvider client={client}>
       <CatalogProvider data={catalogs}>

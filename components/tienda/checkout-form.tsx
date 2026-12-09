@@ -8,26 +8,30 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddressForm } from "@/components/cuenta/address-form";
+import { PrescriptionForm } from "@/components/cuenta/prescription-form";
 import { FrameDetails, LineImage } from "@/components/tienda/cart-view";
 import {
   createCheckout, getGetCartQueryKey, useGetCart, useListAddresses, useListPrescriptions,
 } from "@/lib/api/generated/api";
-import type { Address, Cart, Prescription } from "@/lib/api/generated/model";
+import type { Address, Cart, CartItem, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
-import { formatLeadTime, formatMxn } from "@/lib/format";
+import { formatLeadTime, formatMxn, productHref } from "@/lib/format";
 import { imageSrc } from "@/lib/images";
-import { isUsable, rxStatusLabel } from "@/lib/prescription";
+import { hasRxValues, isUsable, rxName, rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/rich";
 
 export type StepKey = "contact" | "address" | "prescription" | "payment";
 export type StepState = "done" | "current" | "pending";
 
-// La API manda `detail` en español y apto para el cliente en 409 (existencias, receta, carrito vacío).
+// La API manda `detail` en español y apto para el cliente en 409 (existencias, receta, carrito vacío) y en 422 (micas
+// sin graduación o sin distancia pupilar, SPEC 29).
 export function checkoutMessage(status: number, detail?: string) {
   switch (status) {
     case 409:
       return detail ?? t("checkout.errors.unavailable");
+    case 422:
+      return detail ?? t("checkout.errors.micas");
     case 403:
       return t("checkout.errors.captcha");
     case 404:
@@ -41,7 +45,16 @@ export function checkoutMessage(status: number, detail?: string) {
 
 export const addressLine = (a: Pick<Address, "street" | "ext_number" | "int_number" | "neighborhood" | "postal_code">) =>
   `${a.street} ${a.ext_number}${a.int_number ? t("checkout.address.interior", { number: a.int_number }) : ""}, ${a.neighborhood}, ${a.postal_code}`;
-const rxLine = (r: Prescription) => `${r.doctor_name} · ${rxStatusLabel[r.status]}`;
+const rxLine = (r: Prescription) => `${rxName(r)} · ${rxStatusLabel[r.status]}`;
+
+// Las micas se fabrican con la esfera de cada ojo y la distancia pupilar (SPEC 29): solo esas recetas sirven.
+export const servesMicas = (r: Pick<Prescription, "od_sphere" | "os_sphere" | "pd_mm">) => hasRxValues(r) && r.pd_mm != null;
+// Renglón con micas graduadas: a su ficha se vuelve para configurarlas otra vez.
+export const micasItem = (items: CartItem[]) => items.find((i) => i.lens_package?.requires_prescription);
+export const micasHref = (items: CartItem[]) => {
+  const item = micasItem(items);
+  return item ? productHref({ category: "frame", slug: item.product.slug }) : "/armazones";
+};
 
 // Tarjeta seleccionable: el radio nativo queda oculto a la vista pero sigue siendo el control accesible.
 function ChoiceCard({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: ReactNode }) {
@@ -129,31 +142,44 @@ export function StepPanel({
   );
 }
 
+// Recetas de la cuenta para elegir y "Agregar una receta nueva", que abre el formulario dentro del paso (SPEC 29).
 function RxGroup({
-  title, name, emptyText, items, value, onPick,
+  title, name, intro, notice, items, value, onPick, kind, requireGraduation = false,
 }: {
-  title: string; name: string; emptyText: string; items: Prescription[]; value: string | undefined; onPick: (id: string) => void;
+  title: string; name: string; intro: string; notice?: ReactNode; items: Prescription[]; value: string | undefined;
+  onPick: (id: string) => void; kind: PrescriptionKind; requireGraduation?: boolean;
 }) {
+  // Micas sin ninguna receta que sirva: el formulario se abre de una vez.
+  const [adding, setAdding] = useState(requireGraduation && items.length === 0);
   return (
-    <fieldset className="space-y-2">
-      <legend className="mb-2 text-sm font-semibold">{title}</legend>
-      {items.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-4 text-sm">
-          {emptyText}{" "}
-          {rich(t("checkout.rx.uploadPrompt"), { link: (c) => <Link href="/cuenta/recetas" className="font-medium text-blue underline">{c}</Link> })}
-        </p>
-      ) : (
+    <fieldset className="space-y-3">
+      <legend className="mb-1 text-sm font-semibold">{title}</legend>
+      <p className="text-sm text-muted-foreground">{intro}</p>
+      {notice}
+      {items.length > 0 && (
         <ul className="space-y-2">
           {items.map((r) => (
             <li key={r.id}>
               <ChoiceCard name={name} checked={value === r.id} onChange={() => onPick(r.id)}>
-                <strong>{r.doctor_name}</strong> · {rxStatusLabel[r.status]}<br />
-                <span className="optic">{t("rx.eyes", { od: r.od_sphere, os: r.os_sphere })}</span>
-                <span className="text-muted-foreground"> · {t("rx.validUntil", { date: r.expires_at })}</span>
+                <strong>{rxName(r)}</strong> · {rxStatusLabel[r.status]}<br />
+                {hasRxValues(r) ? <span className="optic">{t("rx.eyes", { od: r.od_sphere, os: r.os_sphere })}</span> : t("checkout.rx.photoOnly")}
+                {r.pd_mm != null && <> · <span className="optic">{t("rx.pd", { value: r.pd_mm })}</span></>}
+                {r.expires_at && <span className="text-muted-foreground"> · {t("rx.validUntil", { date: r.expires_at })}</span>}
               </ChoiceCard>
             </li>
           ))}
         </ul>
+      )}
+      {adding ? (
+        <div className="space-y-3 rounded-xl border p-4">
+          <PrescriptionForm kind={kind} requireGraduation={requireGraduation}
+            onCreated={(id) => { setAdding(false); onPick(id); }} />
+          {items.length > 0 && (
+            <Button variant="ghost" onClick={() => setAdding(false)}>{t("checkout.rx.cancelNew")}</Button>
+          )}
+        </div>
+      ) : (
+        <Button variant="outline" onClick={() => setAdding(true)}>{t("checkout.rx.addNew")}</Button>
       )}
     </fieldset>
   );
@@ -229,12 +255,14 @@ export function CheckoutForm() {
   const addressesQuery = useListAddresses();
   const rxQuery = useListPrescriptions();
   const started = useRef(false);
+  // Receta de lentes de contacto: un id, "none" ("Continuar sin receta") o null mientras el cliente no decide.
   const [pickedRx, setPickedRx] = useState<string | null>(null);
   const [pickedGlassesRx, setPickedGlassesRx] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rxError, setRxError] = useState<string | null>(null);
   const [openStep, setOpenStep] = useState<StepKey | null>(null);
 
   const cartReady = cartQuery.data?.status === 200 && cartQuery.data.data.items.length > 0;
@@ -253,26 +281,34 @@ export function CheckoutForm() {
   const needsRx = cart.items.some((i) => i.product.requires_prescription);
   const needsGlassesRx = cart.items.some((i) => i.lens_package?.requires_prescription);
   const usable = (rxQuery.data?.status === 200 ? rxQuery.data.data.items : []).filter(isUsable);
-  // Una receta de armazones y una de lentes de contacto no son intercambiables.
+  // Una receta de armazones y una de lentes de contacto no son intercambiables. Para micas solo sirven las que traen la
+  // esfera de cada ojo y la distancia pupilar (SPEC 29).
   const prescriptions = usable.filter((r) => (r.kind ?? "contact_lens") === "contact_lens");
-  const glassesPrescriptions = usable.filter((r) => r.kind === "glasses");
-  const firstUsable = (list: typeof usable) => list.find((r) => r.status === "approved")?.id ?? list[0]?.id;
-  // La de armazones más reciente, aunque siga en revisión: es la que se acaba de subir desde la ficha (SPEC 17).
+  const glassesPrescriptions = usable.filter((r) => r.kind === "glasses" && servesMicas(r));
+  // La de armazones más reciente, aunque siga en revisión: es la que se acaba de capturar en el configurador (SPEC 17).
   const newest = (list: typeof usable) => list.reduce<Prescription | undefined>((a, r) => (!a || r.created_at > a.created_at ? r : a), undefined)?.id;
-  const prescriptionId = needsRx ? (pickedRx ?? firstUsable(prescriptions)) : undefined;
+  // La receta de lentes de contacto es opcional (SPEC 29): el paso se completa al elegir una o "Continuar sin receta".
+  const prescriptionId = needsRx && pickedRx && pickedRx !== "none" ? pickedRx : undefined;
   const glassesPrescriptionId = needsGlassesRx ? (pickedGlassesRx ?? newest(glassesPrescriptions)) : undefined;
-  const rxMissing = (needsRx && !prescriptionId) || (needsGlassesRx && !glassesPrescriptionId);
+  const lensDone = !needsRx || pickedRx !== null;
+  const glassesDone = !needsGlassesRx || !!glassesPrescriptionId;
+  const rxMissing = !lensDone || !glassesDone;
+  // Con micas el paso no es opcional; solo con lentes de contacto se llama "Receta (opcional)".
+  const rxTitle = needsGlassesRx ? t("checkout.rx.title") : t("checkout.rx.titleOptional");
   const addressId = picked ?? addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id;
   const address = addresses.find((a) => a.id === addressId);
 
   const steps: { key: StepKey; label: string }[] = [
     { key: "address", label: t("checkout.steps.address") },
-    ...(needsRx || needsGlassesRx ? [{ key: "prescription" as const, label: t("checkout.steps.prescription") }] : []),
+    ...(needsRx || needsGlassesRx ? [{
+      key: "prescription" as const, label: needsGlassesRx ? t("checkout.steps.prescription") : t("checkout.steps.prescriptionOptional"),
+    }] : []),
     { key: "payment", label: t("checkout.steps.payment") },
   ];
   const complete: Record<StepKey, boolean> = { contact: true, address: !!address, prescription: !rxMissing, payment: false };
   const openable = (k: StepKey) => steps.slice(0, steps.findIndex((s) => s.key === k)).every((s) => complete[s.key]);
-  // Se abre el primer paso incompleto hasta que el cliente elija otro.
+  // Se abre el primer paso incompleto hasta que el cliente elija otro. Elegir algo dentro de un paso lo fija abierto: si
+  // no, al completarse se cerraría solo y saltaría al siguiente sin que el cliente pulse "Continuar".
   const current: StepKey = openStep && openable(openStep) ? openStep : (steps.find((s) => !complete[s.key])?.key ?? "payment");
   const states = Object.fromEntries(steps.map((s) => [
     s.key, s.key === current ? "current" : complete[s.key] ? "done" : "pending",
@@ -290,6 +326,10 @@ export function CheckoutForm() {
     needsRx ? prescriptions.find((r) => r.id === prescriptionId) : undefined,
     needsGlassesRx ? glassesPrescriptions.find((r) => r.id === glassesPrescriptionId) : undefined,
   ].filter((r): r is Prescription => !!r);
+  const rxSummaryLine = [
+    ...pickedRxs.map(rxLine),
+    ...(needsRx && pickedRx === "none" ? [t("checkout.rx.none")] : []),
+  ].join(" / ");
 
   async function pay() {
     if (!addressId || rxMissing || paying) return;
@@ -298,7 +338,14 @@ export function CheckoutForm() {
     const res = await createCheckout({ address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null });
     if (res.status !== 201) {
       setPaying(false);
-      setError(checkoutMessage(res.status, (res.data as { detail?: string } | undefined)?.detail));
+      const text = checkoutMessage(res.status, (res.data as { detail?: string } | undefined)?.detail);
+      // Micas sin graduación o sin DP (422): se corrige en el paso de receta.
+      if (res.status === 422 && needsGlassesRx) {
+        setPickedGlassesRx(null);
+        setRxError(text);
+        return go("prescription");
+      }
+      setError(text);
       return queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
     }
     // El pago ocurre en Mercado Pago; regresamos a /checkout/resultado.
@@ -308,7 +355,7 @@ export function CheckoutForm() {
   const panel = (k: StepKey) => ({
     stepKey: k,
     index: steps.findIndex((s) => s.key === k) + 1,
-    title: k === "address" ? t("checkout.address.title") : k === "prescription" ? t("checkout.rx.title") : t("checkout.payment.title"),
+    title: k === "address" ? t("checkout.address.title") : k === "prescription" ? rxTitle : t("checkout.payment.title"),
     state: states[k],
     open: current === k,
     openable: openable(k),
@@ -363,22 +410,34 @@ export function CheckoutForm() {
           </StepPanel>
 
           {(needsRx || needsGlassesRx) && (
-            <StepPanel {...panel("prescription")} summary={pickedRxs.map(rxLine).join(" / ")}>
+            <StepPanel {...panel("prescription")} summary={rxSummaryLine}>
+              {rxError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{rxError}</p>}
               {needsRx && (
                 <RxGroup
-                  title={needsGlassesRx ? t("checkout.rx.lensesTitle") : t("checkout.rx.title")} name="rx"
-                  emptyText={t("checkout.rx.lensesEmpty")}
-                  items={prescriptions} value={prescriptionId} onPick={setPickedRx}
+                  title={t("checkout.rx.lensesTitleOptional")} name="rx" kind="contact_lens"
+                  intro={t("checkout.rx.lensesIntro")}
+                  items={prescriptions} value={prescriptionId} onPick={(id) => { setRxError(null); setPickedRx(id); setOpenStep("prescription"); }}
                 />
               )}
               {needsGlassesRx && (
                 <RxGroup
-                  title={needsRx ? t("checkout.rx.framesTitle") : t("checkout.rx.title")} name="glasses-rx"
-                  emptyText={t("checkout.rx.framesEmpty")}
-                  items={glassesPrescriptions} value={glassesPrescriptionId} onPick={setPickedGlassesRx}
+                  title={t("checkout.rx.framesTitle")} name="glasses-rx" kind="glasses" requireGraduation
+                  intro={t("checkout.rx.framesIntro")}
+                  notice={glassesPrescriptions.length === 0 && (
+                    <p className="rounded-xl border border-dashed p-4 text-sm">
+                      {rich(t("checkout.rx.framesMissing"), { link: (c) => <Link href={micasHref(cart.items)} className="font-medium text-blue underline">{c}</Link> })}
+                    </p>
+                  )}
+                  items={glassesPrescriptions} value={glassesPrescriptionId} onPick={(id) => { setRxError(null); setPickedGlassesRx(id); setOpenStep("prescription"); }}
                 />
               )}
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {needsRx && (
+                  <Button variant="outline" size="lg" className="px-6" disabled={!glassesDone}
+                    onClick={() => { setRxError(null); setPickedRx("none"); next("prescription"); }}>
+                    {t("checkout.rx.skip")}
+                  </Button>
+                )}
                 <Button size="lg" className="px-6" disabled={rxMissing} onClick={() => next("prescription")}>{t("checkout.continue")}</Button>
               </div>
             </StepPanel>
@@ -392,10 +451,10 @@ export function CheckoutForm() {
                   <dd><strong>{address.recipient}</strong> · {addressLine(address)}</dd>
                 </div>
               )}
-              {pickedRxs.length > 0 && (
+              {rxSummaryLine && (
                 <div>
                   <dt className="text-muted-foreground">{t("checkout.payment.prescription")}</dt>
-                  <dd>{pickedRxs.map(rxLine).join(" / ")}</dd>
+                  <dd>{rxSummaryLine}</dd>
                 </div>
               )}
             </dl>

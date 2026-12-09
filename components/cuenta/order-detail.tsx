@@ -5,16 +5,21 @@ import { ArrowLeft, Check, Copy, Info, MapPin, Truck } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/cuenta/order-status-badge";
+import { ReorderButton } from "@/components/tienda/reorder-action";
 import { useGetOrder } from "@/lib/api/generated/api";
-import type { Order, OrderItem } from "@/lib/api/generated/model";
+import type { Order, OrderItem, OrderPrescription, OrderPrescriptionEye } from "@/lib/api/generated/model";
 import { formatMxn, productHref } from "@/lib/format";
 import { canReorder, orderFolio, orderProgress } from "@/lib/order";
+import { rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 
 const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" });
+// Las fechas de la receta son de calendario (AAAA-MM-DD): se formatean en UTC para que no cambien de día.
+const dayFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const sign = (n?: number | null) => (n == null ? null : n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 const steps = ["paid", "preparing", "shipped", "delivered"] as const;
 const canCopy = () => typeof navigator !== "undefined" && !!navigator.clipboard;
@@ -84,6 +89,74 @@ function ItemRow({ i }: { i: OrderItem }) {
   );
 }
 
+// Columnas de la tabla OD/OI de la receta (SPEC 28): solo se muestran las que traen algún valor.
+const rxColumns = [
+  { key: "sphere", label: () => t("orders.rx.sphere"), fmt: (e: OrderPrescriptionEye) => sign(e.sphere) },
+  { key: "cylinder", label: () => t("orders.rx.cylinder"), fmt: (e: OrderPrescriptionEye) => sign(e.cylinder) },
+  { key: "axis", label: () => t("orders.rx.axis"), fmt: (e: OrderPrescriptionEye) => (e.axis == null ? null : t("orders.rx.axisValue", { value: e.axis })) },
+  { key: "addition", label: () => t("orders.rx.addition"), fmt: (e: OrderPrescriptionEye) => e.addition || null },
+] as const;
+
+// Una receta del pedido: estado de revisión y valores actuales, nunca el archivo (SPEC 28).
+function RxBlock({ rx, n }: { rx: OrderPrescription; n: number }) {
+  const eyes = [
+    { key: "od", eye: rx.od, short: t("orders.rx.od"), full: t("orders.rx.odFull") },
+    { key: "os", eye: rx.os, short: t("orders.rx.os"), full: t("orders.rx.osFull") },
+  ] as const;
+  const columns = rxColumns.filter((c) => eyes.some((e) => c.fmt(e.eye) != null));
+  const rejected = rx.status === "rejected";
+  const details = [
+    rx.pd_mm != null && { key: "pd", label: t("orders.rx.pd"), value: <span className="optic">{t("orders.rx.pdValue", { value: rx.pd_mm })}</span> },
+    rx.doctor_name && { key: "doctor", label: t("orders.rx.doctor"), value: rx.doctor_name },
+    rx.issued_at && { key: "issued", label: t("orders.rx.issuedAt"), value: dayFmt.format(new Date(rx.issued_at)) },
+    rx.expires_at && { key: "expires", label: t("orders.rx.expiresAt"), value: dayFmt.format(new Date(rx.expires_at)) },
+  ].filter((d) => !!d);
+
+  return (
+    <section aria-labelledby={`order-rx-${n}`} className="space-y-3 rounded-2xl border bg-card p-5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={`order-rx-${n}`} className="text-lg">
+          {t("orders.rx.title")} <span className="font-normal text-muted-foreground">· {rx.kind === "glasses" ? t("common.frames") : t("common.contactLenses")}</span>
+        </h2>
+        <Badge variant={rejected ? "destructive" : rx.status === "approved" ? "secondary" : "outline"}>{rxStatusLabel[rx.status]}</Badge>
+      </div>
+      {rejected && rx.reject_reason && <p className="text-destructive">{t("orders.rx.rejectReason", { reason: rx.reject_reason })}</p>}
+      {columns.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <caption className="sr-only">{t("orders.rx.tableLabel")}</caption>
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="py-1.5 pr-4 font-medium">{t("orders.rx.eye")}</th>
+                {columns.map((c) => <th key={c.key} scope="col" className="py-1.5 pr-4 font-medium">{c.label()}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y border-t">
+              {eyes.map((e) => (
+                <tr key={e.key}>
+                  <th scope="row" className="py-2 pr-4 font-medium"><abbr title={e.full} className="no-underline">{e.short}</abbr></th>
+                  {columns.map((c) => <td key={c.key} className="optic py-2 pr-4">{c.fmt(e.eye) ?? "—"}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        rx.has_file && <p className="text-muted-foreground">{t("orders.rx.photoOnly")}</p>
+      )}
+      {details.length > 0 && (
+        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          {details.map((d) => (
+            <div key={d.key} className="flex justify-between gap-3 sm:justify-start">
+              <dt className="text-muted-foreground">{d.label}</dt><dd>{d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
 export function OrderDetail({ id }: { id: string }) {
   const query = useGetOrder(id);
   const back = (
@@ -138,21 +211,25 @@ export function OrderView({ order, back, guest = false, aside }: { order: Order;
       <Progress order={order} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section aria-labelledby="order-items" className="rounded-2xl border bg-card px-5 pt-5">
-          <h2 id="order-items" className="text-lg">{t("orders.items")}</h2>
-          {lenses.length > 0 && (
-            <>
-              {frames.length > 0 && <h3 className="mt-4 text-sm font-semibold text-muted-foreground">{t("orders.lensesGroup")}</h3>}
-              <ul className="divide-y">{lenses.map((i, n) => <ItemRow key={`l${n}`} i={i} />)}</ul>
-            </>
-          )}
-          {frames.length > 0 && (
-            <>
-              {lenses.length > 0 && <h3 className="mt-4 text-sm font-semibold text-muted-foreground">{t("orders.framesGroup")}</h3>}
-              <ul className="divide-y">{frames.map((i, n) => <ItemRow key={`f${n}`} i={i} />)}</ul>
-            </>
-          )}
-        </section>
+        <div className="space-y-6">
+          <section aria-labelledby="order-items" className="rounded-2xl border bg-card px-5 pt-5">
+            <h2 id="order-items" className="text-lg">{t("orders.items")}</h2>
+            {lenses.length > 0 && (
+              <>
+                {frames.length > 0 && <h3 className="mt-4 text-sm font-semibold text-muted-foreground">{t("orders.lensesGroup")}</h3>}
+                <ul className="divide-y">{lenses.map((i, n) => <ItemRow key={`l${n}`} i={i} />)}</ul>
+              </>
+            )}
+            {frames.length > 0 && (
+              <>
+                {lenses.length > 0 && <h3 className="mt-4 text-sm font-semibold text-muted-foreground">{t("orders.framesGroup")}</h3>}
+                <ul className="divide-y">{frames.map((i, n) => <ItemRow key={`f${n}`} i={i} />)}</ul>
+              </>
+            )}
+          </section>
+          {/* Recetas del pedido (SPEC 28). La API vieja no manda el campo: se trata como lista vacía. */}
+          {(order.prescriptions ?? []).map((rx, n) => <RxBlock key={rx.kind} rx={rx} n={n} />)}
+        </div>
 
         <div className="space-y-4">
           <section aria-labelledby="order-breakdown" className="rounded-2xl border bg-card p-5">
@@ -201,7 +278,7 @@ export function OrderView({ order, back, guest = false, aside }: { order: Order;
           )}
           {aside}
           {!guest && canReorder(order.status) && order.items.some((i) => i.category !== "frame") && (
-            <Link href={`/recompra/${order.id}`} className={buttonVariants({ size: "lg", className: "h-11 w-full" })}>{t("orders.reorder")}</Link>
+            <div className="flex flex-col gap-3"><ReorderButton orderId={order.id} variant="default" className="h-11 w-full" /></div>
           )}
         </div>
       </div>

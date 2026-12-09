@@ -25,13 +25,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ActiveInput,
   Address,
   AddressInput,
+  AdminBrand,
   AdminCreateBannerImageUploadUrlBody,
   AdminHomeBanner,
   AdminImportVariants200,
   AdminLensPackage,
   AdminLensTreatment,
+  AdminListBrands200,
   AdminListHomeBanners200,
   AdminListHomeFeatured200,
   AdminListHomeFeaturedParams,
@@ -66,7 +69,6 @@ import type {
   AdminSetHomeFeaturedBody,
   AdminVariant,
   AuthSession,
-  Brand,
   BrandInput,
   Cart,
   CartItemInput,
@@ -743,7 +745,8 @@ export const getListBrandsUrl = (params?: ListBrandsParams,) => {
 }
 
 /**
- * @summary Lista de marcas
+ * Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle, facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en verse.
+ * @summary Lista de marcas activas
  */
 export const listBrands = async (params?: ListBrandsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listBrandsResponse> => {
 
@@ -789,7 +792,10 @@ export type ListBrandsQueryResult = NonNullable<Awaited<ReturnType<typeof listBr
 export type ListBrandsQueryError = ProblemResponse
 
 
-/** @summary Lista de marcas */
+/**
+ * Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle, facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en verse.
+ * @summary Lista de marcas activas
+ */
 export function useListBrands<TData = Awaited<ReturnType<typeof listBrands>>, TError = ProblemResponse>(
  params: undefined |  ListBrandsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBrands>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -800,7 +806,10 @@ export function useListBrands<TData = Awaited<ReturnType<typeof listBrands>>, TE
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Lista de marcas */
+/**
+ * Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle, facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en verse.
+ * @summary Lista de marcas activas
+ */
 export function useListBrands<TData = Awaited<ReturnType<typeof listBrands>>, TError = ProblemResponse>(
  params?: ListBrandsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBrands>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -811,12 +820,18 @@ export function useListBrands<TData = Awaited<ReturnType<typeof listBrands>>, TE
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Lista de marcas */
+/**
+ * Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle, facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en verse.
+ * @summary Lista de marcas activas
+ */
 export function useListBrands<TData = Awaited<ReturnType<typeof listBrands>>, TError = ProblemResponse>(
  params?: ListBrandsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBrands>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Lista de marcas */
+/**
+ * Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle, facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en verse.
+ * @summary Lista de marcas activas
+ */
 export function useListBrands<TData = Awaited<ReturnType<typeof listBrands>>, TError = ProblemResponse>(
  params?: ListBrandsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBrands>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -3173,6 +3188,11 @@ export type createCheckoutResponse409 = {
   status: 409
 }
 
+export type createCheckoutResponse422 = {
+  data: ProblemResponse
+  status: 422
+}
+
 export type createCheckoutResponse502 = {
   data: ProblemResponse
   status: 502
@@ -3181,7 +3201,7 @@ export type createCheckoutResponse502 = {
 export type createCheckoutResponseSuccess = (createCheckoutResponse201) & {
   headers: Headers;
 };
-export type createCheckoutResponseError = (createCheckoutResponse400 | createCheckoutResponse403 | createCheckoutResponse404 | createCheckoutResponse409 | createCheckoutResponse502) & {
+export type createCheckoutResponseError = (createCheckoutResponse400 | createCheckoutResponse403 | createCheckoutResponse404 | createCheckoutResponse409 | createCheckoutResponse422 | createCheckoutResponse502) & {
   headers: Headers;
 };
 
@@ -3198,7 +3218,10 @@ export const getCreateCheckoutUrl = () => {
 /**
  * Aparta las existencias por 15 minutos y devuelve el `init_point` de Checkout Pro. Los precios salen de la base
  * al momento de apartar (nunca del cliente). Un cliente tiene un solo pedido pendiente: crear otro libera el anterior.
- * `409` si el carrito está vacío, no hay existencias (type `out-of-stock`), falta o no sirve la receta.
+ * La receta es opcional (SPEC 29 de lentes-web): sin `prescription_id` se surte la graduación de cada renglón. Las micas
+ * graduadas exigen `glasses_prescription_id` con la esfera de cada ojo y la distancia pupilar (la foto es opcional).
+ * `409` si el carrito está vacío, no hay existencias (type `out-of-stock`) o la receta elegida no sirve (otro tipo,
+ * rechazada o vencida). `422` si las micas no traen la graduación de armazones o la distancia pupilar.
  * `502` si Mercado Pago falla (el apartado se libera y se puede reintentar).
  * @summary Valida el carrito, aparta inventario, crea el pedido y la preferencia de Mercado Pago
  */
@@ -3254,7 +3277,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Aparta las existencias por 15 minutos y devuelve el `init_point` de Checkout Pro. Los precios salen de la base
  * al momento de apartar (nunca del cliente). Un cliente tiene un solo pedido pendiente: crear otro libera el anterior.
- * `409` si el carrito está vacío, no hay existencias (type `out-of-stock`), falta o no sirve la receta.
+ * La receta es opcional (SPEC 29 de lentes-web): sin `prescription_id` se surte la graduación de cada renglón. Las micas
+ * graduadas exigen `glasses_prescription_id` con la esfera de cada ojo y la distancia pupilar (la foto es opcional).
+ * `409` si el carrito está vacío, no hay existencias (type `out-of-stock`) o la receta elegida no sirve (otro tipo,
+ * rechazada o vencida). `422` si las micas no traen la graduación de armazones o la distancia pupilar.
  * `502` si Mercado Pago falla (el apartado se libera y se puede reintentar).
  * @summary Valida el carrito, aparta inventario, crea el pedido y la preferencia de Mercado Pago
  */
@@ -3284,6 +3310,11 @@ export type createGuestCheckoutResponse409 = {
   status: 409
 }
 
+export type createGuestCheckoutResponse422 = {
+  data: ProblemResponse
+  status: 422
+}
+
 export type createGuestCheckoutResponse429 = {
   data: ProblemResponse
   status: 429
@@ -3297,7 +3328,7 @@ export type createGuestCheckoutResponse502 = {
 export type createGuestCheckoutResponseSuccess = (createGuestCheckoutResponse201) & {
   headers: Headers;
 };
-export type createGuestCheckoutResponseError = (createGuestCheckoutResponse400 | createGuestCheckoutResponse409 | createGuestCheckoutResponse429 | createGuestCheckoutResponse502) & {
+export type createGuestCheckoutResponseError = (createGuestCheckoutResponse400 | createGuestCheckoutResponse409 | createGuestCheckoutResponse422 | createGuestCheckoutResponse429 | createGuestCheckoutResponse502) & {
   headers: Headers;
 };
 
@@ -3315,8 +3346,11 @@ export const getCreateGuestCheckoutUrl = () => {
  * Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
  * guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
  * Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
- * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
- * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+ * Las recetas son opcionales y se registran pendientes de revisión con los valores y/o la foto enviados; las micas graduadas
+ * exigen `glasses_prescription_upload` con la esfera de cada ojo y `pd_mm`.
+ * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, o la petición trae
+ * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `422` receta sin foto ni esfera de cada ojo, o micas sin
+ * graduación de armazones o distancia pupilar. `429` más de 10 intentos por IP en una hora.
  * `503` si la compra como invitado o los pagos no están configurados.
  * @summary Compra como invitado desde el carrito anónimo (SPEC 24 de lentes-web)
  */
@@ -3373,8 +3407,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
  * guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
  * Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
- * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
- * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+ * Las recetas son opcionales y se registran pendientes de revisión con los valores y/o la foto enviados; las micas graduadas
+ * exigen `glasses_prescription_upload` con la esfera de cada ojo y `pd_mm`.
+ * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, o la petición trae
+ * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `422` receta sin foto ni esfera de cada ojo, o micas sin
+ * graduación de armazones o distancia pupilar. `429` más de 10 intentos por IP en una hora.
  * `503` si la compra como invitado o los pagos no están configurados.
  * @summary Compra como invitado desde el carrito anónimo (SPEC 24 de lentes-web)
  */
@@ -4490,6 +4527,11 @@ export type createPrescriptionResponse409 = {
   status: 409
 }
 
+export type createPrescriptionResponse422 = {
+  data: ProblemResponse
+  status: 422
+}
+
 export type createPrescriptionResponse502 = {
   data: ProblemResponse
   status: 502
@@ -4498,7 +4540,7 @@ export type createPrescriptionResponse502 = {
 export type createPrescriptionResponseSuccess = (createPrescriptionResponse201) & {
   headers: Headers;
 };
-export type createPrescriptionResponseError = (createPrescriptionResponse400 | createPrescriptionResponse409 | createPrescriptionResponse502) & {
+export type createPrescriptionResponseError = (createPrescriptionResponse400 | createPrescriptionResponse409 | createPrescriptionResponse422 | createPrescriptionResponse502) & {
   headers: Headers;
 };
 
@@ -4513,9 +4555,10 @@ export const getCreatePrescriptionUrl = () => {
 }
 
 /**
- * Valida rangos y pasos de 0.25, eje con cilindro, fechas y vigencia, que el archivo sea del cliente y que exista en R2.
- * La revisión clínica es del admin.
- * @summary Registra una receta ya subida (queda pendiente de revisión)
+ * Necesita la foto (`r2_key`) o la esfera de cada ojo, o ambas (`422` si ninguna). Cuando hay valores valida rangos y pasos
+ * de 0.25 y eje con cilindro; cuando hay fechas, que sean coherentes y vigentes; cuando hay foto, que sea del cliente y
+ * exista en R2. Médico, cédula y fechas son opcionales. La revisión clínica es del admin.
+ * @summary Registra una receta (queda pendiente de revisión)
  */
 export const createPrescription = async (prescriptionInput: PrescriptionInput, options?: Parameters<typeof apiFetch>[1]): Promise<createPrescriptionResponse> => {
 
@@ -4567,9 +4610,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreatePrescriptionMutationVariables = {data: PrescriptionInput}
 
     /**
- * Valida rangos y pasos de 0.25, eje con cilindro, fechas y vigencia, que el archivo sea del cliente y que exista en R2.
- * La revisión clínica es del admin.
- * @summary Registra una receta ya subida (queda pendiente de revisión)
+ * Necesita la foto (`r2_key`) o la esfera de cada ojo, o ambas (`422` si ninguna). Cuando hay valores valida rangos y pasos
+ * de 0.25 y eje con cilindro; cuando hay fechas, que sean coherentes y vigentes; cuando hay foto, que sea del cliente y
+ * exista en R2. Médico, cédula y fechas son opcionales. La revisión clínica es del admin.
+ * @summary Registra una receta (queda pendiente de revisión)
  */
 export const useCreatePrescription = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPrescription>>, TError,CreatePrescriptionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -5129,8 +5173,8 @@ export const getAdminUpdateOrderUrl = (id: string,) => {
  * Transiciones: `paid` → `preparing` | `cancelled`; `preparing` → `shipped` | `cancelled`; `shipped` → `delivered`.
  * `shipped` exige `tracking_carrier` y `tracking_number`. Con el pedido ya enviado se puede corregir la guía sin cambiar el estado.
  * Cancelar un pedido que no salió devuelve su existencia al inventario; **no reembolsa**: el reembolso en Mercado Pago es manual (ver docs/ADMIN_ORDERS.md).
- * Un pedido con micas graduadas no pasa a `preparing` sin receta de armazones aprobada y con distancia pupilar.
- * `409` si la transición no es válida, falta la guía, la receta no está lista o el estado cambió mientras tanto.
+ * La revisión de la receta ya no bloquea `preparing` (SPEC 29 de lentes-web): solo lo impide una receta de armazones rechazada en un pedido con micas graduadas.
+ * `409` si la transición no es válida, falta la guía, la receta de armazones fue rechazada o el estado cambió mientras tanto.
  * @summary Cambia el estado de un pedido o corrige su guía
  */
 export const adminUpdateOrder = async (id: string,
@@ -5187,8 +5231,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Transiciones: `paid` → `preparing` | `cancelled`; `preparing` → `shipped` | `cancelled`; `shipped` → `delivered`.
  * `shipped` exige `tracking_carrier` y `tracking_number`. Con el pedido ya enviado se puede corregir la guía sin cambiar el estado.
  * Cancelar un pedido que no salió devuelve su existencia al inventario; **no reembolsa**: el reembolso en Mercado Pago es manual (ver docs/ADMIN_ORDERS.md).
- * Un pedido con micas graduadas no pasa a `preparing` sin receta de armazones aprobada y con distancia pupilar.
- * `409` si la transición no es válida, falta la guía, la receta no está lista o el estado cambió mientras tanto.
+ * La revisión de la receta ya no bloquea `preparing` (SPEC 29 de lentes-web): solo lo impide una receta de armazones rechazada en un pedido con micas graduadas.
+ * `409` si la transición no es válida, falta la guía, la receta de armazones fue rechazada o el estado cambió mientras tanto.
  * @summary Cambia el estado de un pedido o corrige su guía
  */
 export const useAdminUpdateOrder = <TError = ProblemResponse,
@@ -5913,6 +5957,7 @@ export const getAdminCreateStockAdjustmentUrl = (id: string,) => {
 /**
  * `delta` con signo (suma o resta, distinto de 0, máx. 100,000). Queda en una bitácora de solo agregar con quién, cuándo y cuánto quedó.
  * `409` si la existencia quedaría negativa o por debajo de lo apartado por pedidos sin pagar. Con motivo `other` la nota es obligatoria.
+ * `404` si la variante no existe o está eliminada (su historial se sigue pudiendo leer).
  * La carga masiva por CSV y la edición de una variante fijan la existencia directamente y **no** pasan por esta bitácora.
  * @summary Ajusta la existencia de una variante con motivo
  */
@@ -5969,6 +6014,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * `delta` con signo (suma o resta, distinto de 0, máx. 100,000). Queda en una bitácora de solo agregar con quién, cuándo y cuánto quedó.
  * `409` si la existencia quedaría negativa o por debajo de lo apartado por pedidos sin pagar. Con motivo `other` la nota es obligatoria.
+ * `404` si la variante no existe o está eliminada (su historial se sigue pudiendo leer).
  * La carga masiva por CSV y la edición de una variante fijan la existencia directamente y **no** pasan por esta bitácora.
  * @summary Ajusta la existencia de una variante con motivo
  */
@@ -6424,7 +6470,7 @@ export const getAdminListHomeBannersUrl = () => {
 }
 
 /**
- * @summary Todos los banners, vigentes o no
+ * @summary Todos los banners, vigentes o no (nunca los eliminados)
  */
 export const adminListHomeBanners = async ( options?: Parameters<typeof apiFetch>[1]): Promise<adminListHomeBannersResponse> => {
 
@@ -6470,7 +6516,7 @@ export type AdminListHomeBannersQueryResult = NonNullable<Awaited<ReturnType<typ
 export type AdminListHomeBannersQueryError = unknown
 
 
-/** @summary Todos los banners, vigentes o no */
+/** @summary Todos los banners, vigentes o no (nunca los eliminados) */
 export function useAdminListHomeBanners<TData = Awaited<ReturnType<typeof adminListHomeBanners>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListHomeBanners>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -6481,7 +6527,7 @@ export function useAdminListHomeBanners<TData = Awaited<ReturnType<typeof adminL
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los banners, vigentes o no */
+/** @summary Todos los banners, vigentes o no (nunca los eliminados) */
 export function useAdminListHomeBanners<TData = Awaited<ReturnType<typeof adminListHomeBanners>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListHomeBanners>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -6492,12 +6538,12 @@ export function useAdminListHomeBanners<TData = Awaited<ReturnType<typeof adminL
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los banners, vigentes o no */
+/** @summary Todos los banners, vigentes o no (nunca los eliminados) */
 export function useAdminListHomeBanners<TData = Awaited<ReturnType<typeof adminListHomeBanners>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListHomeBanners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los banners, vigentes o no */
+/** @summary Todos los banners, vigentes o no (nunca los eliminados) */
 export function useAdminListHomeBanners<TData = Awaited<ReturnType<typeof adminListHomeBanners>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListHomeBanners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -6640,6 +6686,7 @@ export const getAdminReorderHomeBannersUrl = () => {
 }
 
 /**
+ * `banner_ids` debe traer exactamente los banners no eliminados de la ubicación, sin repetir; un id eliminado, ajeno o repetido responde 400.
  * @summary Fija el orden completo de una ubicación
  */
 export const adminReorderHomeBanners = async (adminReorderHomeBannersBody: AdminReorderHomeBannersBody, options?: Parameters<typeof apiFetch>[1]): Promise<adminReorderHomeBannersResponse> => {
@@ -6691,7 +6738,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminReorderHomeBannersMutationError = ProblemResponse
     export type AdminReorderHomeBannersMutationVariables = {data: AdminReorderHomeBannersBody}
 
-    /** @summary Fija el orden completo de una ubicación */
+    /**
+ * `banner_ids` debe traer exactamente los banners no eliminados de la ubicación, sin repetir; un id eliminado, ajeno o repetido responde 400.
+ * @summary Fija el orden completo de una ubicación
+ */
 export const useAdminReorderHomeBanners = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminReorderHomeBanners>>, TError,AdminReorderHomeBannersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -6806,6 +6856,232 @@ export const useAdminCreateBannerImageUploadUrl = <TError = ProblemResponse,
         TContext
       > => {
       return useMutation(getAdminCreateBannerImageUploadUrlMutationOptions(options), queryClient);
+    }
+
+export type adminGetHomeBannerResponse200 = {
+  data: AdminHomeBanner
+  status: 200
+}
+
+export type adminGetHomeBannerResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetHomeBannerResponseSuccess = (adminGetHomeBannerResponse200) & {
+  headers: Headers;
+};
+export type adminGetHomeBannerResponseError = (adminGetHomeBannerResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetHomeBannerResponse = (adminGetHomeBannerResponseSuccess | adminGetHomeBannerResponseError)
+
+export const getAdminGetHomeBannerUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/home/banners/${id}`
+}
+
+/**
+ * @summary Un banner (404 si no existe o está eliminado)
+ */
+export const adminGetHomeBanner = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetHomeBannerResponse> => {
+
+  return apiFetch<adminGetHomeBannerResponse>(getAdminGetHomeBannerUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetHomeBannerQueryKey = (id: string,) => {
+    return [
+    `/v1/admin/home/banners/${id}`
+    ] as const;
+    }
+
+
+export const getAdminGetHomeBannerQueryOptions = <TData = Awaited<ReturnType<typeof adminGetHomeBanner>>, TError = ProblemResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetHomeBanner>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetHomeBannerQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetHomeBanner>>> = ({ signal }) => adminGetHomeBanner(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetHomeBanner>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetHomeBannerQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetHomeBanner>>>
+export type AdminGetHomeBannerQueryError = ProblemResponse
+
+
+/** @summary Un banner (404 si no existe o está eliminado) */
+export function useAdminGetHomeBanner<TData = Awaited<ReturnType<typeof adminGetHomeBanner>>, TError = ProblemResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetHomeBanner>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetHomeBanner>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetHomeBanner>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un banner (404 si no existe o está eliminado) */
+export function useAdminGetHomeBanner<TData = Awaited<ReturnType<typeof adminGetHomeBanner>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetHomeBanner>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetHomeBanner>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetHomeBanner>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un banner (404 si no existe o está eliminado) */
+export function useAdminGetHomeBanner<TData = Awaited<ReturnType<typeof adminGetHomeBanner>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetHomeBanner>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un banner (404 si no existe o está eliminado) */
+export function useAdminGetHomeBanner<TData = Awaited<ReturnType<typeof adminGetHomeBanner>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetHomeBanner>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetHomeBannerQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type adminSetHomeBannerActiveResponse200 = {
+  data: AdminHomeBanner
+  status: 200
+}
+
+export type adminSetHomeBannerActiveResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminSetHomeBannerActiveResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminSetHomeBannerActiveResponse409 = {
+  data: ProblemResponse
+  status: 409
+}
+
+export type adminSetHomeBannerActiveResponseSuccess = (adminSetHomeBannerActiveResponse200) & {
+  headers: Headers;
+};
+export type adminSetHomeBannerActiveResponseError = (adminSetHomeBannerActiveResponse400 | adminSetHomeBannerActiveResponse404 | adminSetHomeBannerActiveResponse409) & {
+  headers: Headers;
+};
+
+export type adminSetHomeBannerActiveResponse = (adminSetHomeBannerActiveResponseSuccess | adminSetHomeBannerActiveResponseError)
+
+export const getAdminSetHomeBannerActiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/home/banners/${id}`
+}
+
+/**
+ * Activar una celda del mosaico responde 409 si otro banner activo de la misma celda estaría vigente a la vez.
+ * @summary Activa o desactiva un banner sin tocar sus demás datos
+ */
+export const adminSetHomeBannerActive = async (id: string,
+    activeInput: ActiveInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminSetHomeBannerActiveResponse> => {
+
+  return apiFetch<adminSetHomeBannerActiveResponse>(getAdminSetHomeBannerActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activeInput)
+  }
+);}
+
+
+
+
+
+export const getAdminSetHomeBannerActiveMutationKey = () => ['adminSetHomeBannerActive'] as const;
+
+export const getAdminSetHomeBannerActiveMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetHomeBannerActive>>, TError,AdminSetHomeBannerActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetHomeBannerActive>>, TError,AdminSetHomeBannerActiveMutationVariables, TContext> => {
+
+const mutationKey = getAdminSetHomeBannerActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetHomeBannerActive>>, AdminSetHomeBannerActiveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSetHomeBannerActive(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetHomeBannerActiveMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetHomeBannerActive>>>
+    export type AdminSetHomeBannerActiveMutationBody = ActiveInput
+    export type AdminSetHomeBannerActiveMutationError = ProblemResponse
+    export type AdminSetHomeBannerActiveMutationVariables = {id: string;data: ActiveInput}
+
+    /**
+ * Activar una celda del mosaico responde 409 si otro banner activo de la misma celda estaría vigente a la vez.
+ * @summary Activa o desactiva un banner sin tocar sus demás datos
+ */
+export const useAdminSetHomeBannerActive = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetHomeBannerActive>>, TError,AdminSetHomeBannerActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetHomeBannerActive>>,
+        TError,
+        AdminSetHomeBannerActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSetHomeBannerActiveMutationOptions(options), queryClient);
     }
 
 export type adminUpdateHomeBannerResponse200 = {
@@ -6938,7 +7214,8 @@ export const getAdminDeleteHomeBannerUrl = (id: string,) => {
 }
 
 /**
- * @summary Borra un banner; el archivo en R2 se conserva
+ * El banner se marca como eliminado y queda inactivo; su archivo en R2 se conserva. No se puede deshacer desde la API.
+ * @summary Elimina un banner (lógico: is_deleted; deja de verse en el admin y en la tienda)
  */
 export const adminDeleteHomeBanner = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteHomeBannerResponse> => {
 
@@ -6989,7 +7266,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminDeleteHomeBannerMutationError = ProblemResponse
     export type AdminDeleteHomeBannerMutationVariables = {id: string}
 
-    /** @summary Borra un banner; el archivo en R2 se conserva */
+    /**
+ * El banner se marca como eliminado y queda inactivo; su archivo en R2 se conserva. No se puede deshacer desde la API.
+ * @summary Elimina un banner (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
 export const useAdminDeleteHomeBanner = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteHomeBanner>>, TError,AdminDeleteHomeBannerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -7250,7 +7530,7 @@ export const getAdminListLensPackagesUrl = () => {
 }
 
 /**
- * @summary Todos los paquetes de micas, activos o no
+ * @summary Todos los paquetes de micas, activos o no (nunca los eliminados)
  */
 export const adminListLensPackages = async ( options?: Parameters<typeof apiFetch>[1]): Promise<adminListLensPackagesResponse> => {
 
@@ -7296,7 +7576,7 @@ export type AdminListLensPackagesQueryResult = NonNullable<Awaited<ReturnType<ty
 export type AdminListLensPackagesQueryError = unknown
 
 
-/** @summary Todos los paquetes de micas, activos o no */
+/** @summary Todos los paquetes de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensPackages<TData = Awaited<ReturnType<typeof adminListLensPackages>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensPackages>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7307,7 +7587,7 @@ export function useAdminListLensPackages<TData = Awaited<ReturnType<typeof admin
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los paquetes de micas, activos o no */
+/** @summary Todos los paquetes de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensPackages<TData = Awaited<ReturnType<typeof adminListLensPackages>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensPackages>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7318,12 +7598,12 @@ export function useAdminListLensPackages<TData = Awaited<ReturnType<typeof admin
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los paquetes de micas, activos o no */
+/** @summary Todos los paquetes de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensPackages<TData = Awaited<ReturnType<typeof adminListLensPackages>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensPackages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los paquetes de micas, activos o no */
+/** @summary Todos los paquetes de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensPackages<TData = Awaited<ReturnType<typeof adminListLensPackages>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensPackages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -7466,6 +7746,7 @@ export const getAdminReorderLensPackagesUrl = () => {
 }
 
 /**
+ * Debe traer exactamente los paquetes no eliminados, sin repetir; un id eliminado o inexistente responde 400.
  * @summary Fija el orden completo de los paquetes
  */
 export const adminReorderLensPackages = async (adminReorderLensPackagesBody: AdminReorderLensPackagesBody, options?: Parameters<typeof apiFetch>[1]): Promise<adminReorderLensPackagesResponse> => {
@@ -7517,7 +7798,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminReorderLensPackagesMutationError = ProblemResponse
     export type AdminReorderLensPackagesMutationVariables = {data: AdminReorderLensPackagesBody}
 
-    /** @summary Fija el orden completo de los paquetes */
+    /**
+ * Debe traer exactamente los paquetes no eliminados, sin repetir; un id eliminado o inexistente responde 400.
+ * @summary Fija el orden completo de los paquetes
+ */
 export const useAdminReorderLensPackages = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminReorderLensPackages>>, TError,AdminReorderLensPackagesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -7527,6 +7811,318 @@ export const useAdminReorderLensPackages = <TError = ProblemResponse,
         TContext
       > => {
       return useMutation(getAdminReorderLensPackagesMutationOptions(options), queryClient);
+    }
+
+export type adminGetLensPackageResponse200 = {
+  data: AdminLensPackage
+  status: 200
+}
+
+export type adminGetLensPackageResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetLensPackageResponseSuccess = (adminGetLensPackageResponse200) & {
+  headers: Headers;
+};
+export type adminGetLensPackageResponseError = (adminGetLensPackageResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetLensPackageResponse = (adminGetLensPackageResponseSuccess | adminGetLensPackageResponseError)
+
+export const getAdminGetLensPackageUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/lens-packages/${id}`
+}
+
+/**
+ * @summary Un paquete de micas (404 si no existe o está eliminado)
+ */
+export const adminGetLensPackage = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetLensPackageResponse> => {
+
+  return apiFetch<adminGetLensPackageResponse>(getAdminGetLensPackageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetLensPackageQueryKey = (id: string,) => {
+    return [
+    `/v1/admin/lens-packages/${id}`
+    ] as const;
+    }
+
+
+export const getAdminGetLensPackageQueryOptions = <TData = Awaited<ReturnType<typeof adminGetLensPackage>>, TError = ProblemResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensPackage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetLensPackageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetLensPackage>>> = ({ signal }) => adminGetLensPackage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetLensPackage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetLensPackageQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetLensPackage>>>
+export type AdminGetLensPackageQueryError = ProblemResponse
+
+
+/** @summary Un paquete de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensPackage<TData = Awaited<ReturnType<typeof adminGetLensPackage>>, TError = ProblemResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensPackage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetLensPackage>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetLensPackage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un paquete de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensPackage<TData = Awaited<ReturnType<typeof adminGetLensPackage>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensPackage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetLensPackage>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetLensPackage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un paquete de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensPackage<TData = Awaited<ReturnType<typeof adminGetLensPackage>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensPackage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un paquete de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensPackage<TData = Awaited<ReturnType<typeof adminGetLensPackage>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensPackage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetLensPackageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type adminSetLensPackageActiveResponse200 = {
+  data: AdminLensPackage
+  status: 200
+}
+
+export type adminSetLensPackageActiveResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminSetLensPackageActiveResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminSetLensPackageActiveResponseSuccess = (adminSetLensPackageActiveResponse200) & {
+  headers: Headers;
+};
+export type adminSetLensPackageActiveResponseError = (adminSetLensPackageActiveResponse400 | adminSetLensPackageActiveResponse404) & {
+  headers: Headers;
+};
+
+export type adminSetLensPackageActiveResponse = (adminSetLensPackageActiveResponseSuccess | adminSetLensPackageActiveResponseError)
+
+export const getAdminSetLensPackageActiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/lens-packages/${id}`
+}
+
+/**
+ * @summary Activa o desactiva un paquete sin tocar sus demás datos
+ */
+export const adminSetLensPackageActive = async (id: string,
+    activeInput: ActiveInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminSetLensPackageActiveResponse> => {
+
+  return apiFetch<adminSetLensPackageActiveResponse>(getAdminSetLensPackageActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activeInput)
+  }
+);}
+
+
+
+
+
+export const getAdminSetLensPackageActiveMutationKey = () => ['adminSetLensPackageActive'] as const;
+
+export const getAdminSetLensPackageActiveMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetLensPackageActive>>, TError,AdminSetLensPackageActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetLensPackageActive>>, TError,AdminSetLensPackageActiveMutationVariables, TContext> => {
+
+const mutationKey = getAdminSetLensPackageActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetLensPackageActive>>, AdminSetLensPackageActiveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSetLensPackageActive(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetLensPackageActiveMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetLensPackageActive>>>
+    export type AdminSetLensPackageActiveMutationBody = ActiveInput
+    export type AdminSetLensPackageActiveMutationError = ProblemResponse
+    export type AdminSetLensPackageActiveMutationVariables = {id: string;data: ActiveInput}
+
+    /** @summary Activa o desactiva un paquete sin tocar sus demás datos */
+export const useAdminSetLensPackageActive = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetLensPackageActive>>, TError,AdminSetLensPackageActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetLensPackageActive>>,
+        TError,
+        AdminSetLensPackageActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSetLensPackageActiveMutationOptions(options), queryClient);
+    }
+
+export type adminDeleteLensPackageResponse204 = {
+  data: void
+  status: 204
+}
+
+export type adminDeleteLensPackageResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminDeleteLensPackageResponseSuccess = (adminDeleteLensPackageResponse204) & {
+  headers: Headers;
+};
+export type adminDeleteLensPackageResponseError = (adminDeleteLensPackageResponse404) & {
+  headers: Headers;
+};
+
+export type adminDeleteLensPackageResponse = (adminDeleteLensPackageResponseSuccess | adminDeleteLensPackageResponseError)
+
+export const getAdminDeleteLensPackageUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/lens-packages/${id}`
+}
+
+/**
+ * El paquete se marca como eliminado y queda inactivo: los carritos que lo tienen lo muestran como no disponible y el checkout los rechaza (409), igual que con uno desactivado; los pedidos lo conservan. Su slug queda libre para otro paquete. No se puede deshacer desde la API.
+ * @summary Elimina un paquete de micas (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const adminDeleteLensPackage = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteLensPackageResponse> => {
+
+  return apiFetch<adminDeleteLensPackageResponse>(getAdminDeleteLensPackageUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeleteLensPackageMutationKey = () => ['adminDeleteLensPackage'] as const;
+
+export const getAdminDeleteLensPackageMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLensPackage>>, TError,AdminDeleteLensPackageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLensPackage>>, TError,AdminDeleteLensPackageMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteLensPackageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteLensPackage>>, AdminDeleteLensPackageMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteLensPackage(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteLensPackageMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteLensPackage>>>
+
+    export type AdminDeleteLensPackageMutationError = ProblemResponse
+    export type AdminDeleteLensPackageMutationVariables = {id: string}
+
+    /**
+ * El paquete se marca como eliminado y queda inactivo: los carritos que lo tienen lo muestran como no disponible y el checkout los rechaza (409), igual que con uno desactivado; los pedidos lo conservan. Su slug queda libre para otro paquete. No se puede deshacer desde la API.
+ * @summary Elimina un paquete de micas (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const useAdminDeleteLensPackage = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLensPackage>>, TError,AdminDeleteLensPackageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteLensPackage>>,
+        TError,
+        AdminDeleteLensPackageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteLensPackageMutationOptions(options), queryClient);
     }
 
 export type adminUpdateLensPackageResponse200 = {
@@ -7544,10 +8140,15 @@ export type adminUpdateLensPackageResponse404 = {
   status: 404
 }
 
+export type adminUpdateLensPackageResponse409 = {
+  data: ProblemResponse
+  status: 409
+}
+
 export type adminUpdateLensPackageResponseSuccess = (adminUpdateLensPackageResponse200) & {
   headers: Headers;
 };
-export type adminUpdateLensPackageResponseError = (adminUpdateLensPackageResponse400 | adminUpdateLensPackageResponse404) & {
+export type adminUpdateLensPackageResponseError = (adminUpdateLensPackageResponse400 | adminUpdateLensPackageResponse404 | adminUpdateLensPackageResponse409) & {
   headers: Headers;
 };
 
@@ -7562,7 +8163,7 @@ export const getAdminUpdateLensPackageUrl = (id: string,) => {
 }
 
 /**
- * @summary Reemplaza los datos de un paquete; se desactiva, no se borra
+ * @summary Reemplaza los datos de un paquete (404 si está eliminado)
  */
 export const adminUpdateLensPackage = async (id: string,
     lensPackageInput: LensPackageInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminUpdateLensPackageResponse> => {
@@ -7614,7 +8215,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminUpdateLensPackageMutationError = ProblemResponse
     export type AdminUpdateLensPackageMutationVariables = {id: string;data: LensPackageInput}
 
-    /** @summary Reemplaza los datos de un paquete; se desactiva, no se borra */
+    /** @summary Reemplaza los datos de un paquete (404 si está eliminado) */
 export const useAdminUpdateLensPackage = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLensPackage>>, TError,AdminUpdateLensPackageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -7647,7 +8248,7 @@ export const getAdminListLensTreatmentsUrl = () => {
 }
 
 /**
- * @summary Todos los tratamientos de micas, activos o no
+ * @summary Todos los tratamientos de micas, activos o no (nunca los eliminados)
  */
 export const adminListLensTreatments = async ( options?: Parameters<typeof apiFetch>[1]): Promise<adminListLensTreatmentsResponse> => {
 
@@ -7693,7 +8294,7 @@ export type AdminListLensTreatmentsQueryResult = NonNullable<Awaited<ReturnType<
 export type AdminListLensTreatmentsQueryError = unknown
 
 
-/** @summary Todos los tratamientos de micas, activos o no */
+/** @summary Todos los tratamientos de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensTreatments<TData = Awaited<ReturnType<typeof adminListLensTreatments>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensTreatments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7704,7 +8305,7 @@ export function useAdminListLensTreatments<TData = Awaited<ReturnType<typeof adm
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los tratamientos de micas, activos o no */
+/** @summary Todos los tratamientos de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensTreatments<TData = Awaited<ReturnType<typeof adminListLensTreatments>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensTreatments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7715,12 +8316,12 @@ export function useAdminListLensTreatments<TData = Awaited<ReturnType<typeof adm
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los tratamientos de micas, activos o no */
+/** @summary Todos los tratamientos de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensTreatments<TData = Awaited<ReturnType<typeof adminListLensTreatments>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensTreatments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los tratamientos de micas, activos o no */
+/** @summary Todos los tratamientos de micas, activos o no (nunca los eliminados) */
 export function useAdminListLensTreatments<TData = Awaited<ReturnType<typeof adminListLensTreatments>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLensTreatments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -7863,7 +8464,7 @@ export const getAdminReorderLensTreatmentsUrl = () => {
 }
 
 /**
- * @summary Fija el orden completo de los tratamientos
+ * @summary Fija el orden completo de los tratamientos (todos los no eliminados; un id eliminado da 400)
  */
 export const adminReorderLensTreatments = async (adminReorderLensTreatmentsBody: AdminReorderLensTreatmentsBody, options?: Parameters<typeof apiFetch>[1]): Promise<adminReorderLensTreatmentsResponse> => {
 
@@ -7914,7 +8515,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminReorderLensTreatmentsMutationError = ProblemResponse
     export type AdminReorderLensTreatmentsMutationVariables = {data: AdminReorderLensTreatmentsBody}
 
-    /** @summary Fija el orden completo de los tratamientos */
+    /** @summary Fija el orden completo de los tratamientos (todos los no eliminados; un id eliminado da 400) */
 export const useAdminReorderLensTreatments = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminReorderLensTreatments>>, TError,AdminReorderLensTreatmentsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -7925,6 +8526,126 @@ export const useAdminReorderLensTreatments = <TError = ProblemResponse,
       > => {
       return useMutation(getAdminReorderLensTreatmentsMutationOptions(options), queryClient);
     }
+
+export type adminGetLensTreatmentResponse200 = {
+  data: AdminLensTreatment
+  status: 200
+}
+
+export type adminGetLensTreatmentResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetLensTreatmentResponseSuccess = (adminGetLensTreatmentResponse200) & {
+  headers: Headers;
+};
+export type adminGetLensTreatmentResponseError = (adminGetLensTreatmentResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetLensTreatmentResponse = (adminGetLensTreatmentResponseSuccess | adminGetLensTreatmentResponseError)
+
+export const getAdminGetLensTreatmentUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/lens-treatments/${id}`
+}
+
+/**
+ * @summary Un tratamiento de micas (404 si no existe o está eliminado)
+ */
+export const adminGetLensTreatment = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetLensTreatmentResponse> => {
+
+  return apiFetch<adminGetLensTreatmentResponse>(getAdminGetLensTreatmentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetLensTreatmentQueryKey = (id: string,) => {
+    return [
+    `/v1/admin/lens-treatments/${id}`
+    ] as const;
+    }
+
+
+export const getAdminGetLensTreatmentQueryOptions = <TData = Awaited<ReturnType<typeof adminGetLensTreatment>>, TError = ProblemResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensTreatment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetLensTreatmentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetLensTreatment>>> = ({ signal }) => adminGetLensTreatment(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetLensTreatment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetLensTreatmentQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetLensTreatment>>>
+export type AdminGetLensTreatmentQueryError = ProblemResponse
+
+
+/** @summary Un tratamiento de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensTreatment<TData = Awaited<ReturnType<typeof adminGetLensTreatment>>, TError = ProblemResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensTreatment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetLensTreatment>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetLensTreatment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un tratamiento de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensTreatment<TData = Awaited<ReturnType<typeof adminGetLensTreatment>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensTreatment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetLensTreatment>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetLensTreatment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un tratamiento de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensTreatment<TData = Awaited<ReturnType<typeof adminGetLensTreatment>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensTreatment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un tratamiento de micas (404 si no existe o está eliminado) */
+export function useAdminGetLensTreatment<TData = Awaited<ReturnType<typeof adminGetLensTreatment>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetLensTreatment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetLensTreatmentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type adminUpdateLensTreatmentResponse200 = {
   data: AdminLensTreatment
@@ -7941,10 +8662,15 @@ export type adminUpdateLensTreatmentResponse404 = {
   status: 404
 }
 
+export type adminUpdateLensTreatmentResponse409 = {
+  data: ProblemResponse
+  status: 409
+}
+
 export type adminUpdateLensTreatmentResponseSuccess = (adminUpdateLensTreatmentResponse200) & {
   headers: Headers;
 };
-export type adminUpdateLensTreatmentResponseError = (adminUpdateLensTreatmentResponse400 | adminUpdateLensTreatmentResponse404) & {
+export type adminUpdateLensTreatmentResponseError = (adminUpdateLensTreatmentResponse400 | adminUpdateLensTreatmentResponse404 | adminUpdateLensTreatmentResponse409) & {
   headers: Headers;
 };
 
@@ -7959,7 +8685,7 @@ export const getAdminUpdateLensTreatmentUrl = (id: string,) => {
 }
 
 /**
- * @summary Reemplaza los datos de un tratamiento; se desactiva, no se borra
+ * @summary Reemplaza los datos de un tratamiento (404 si está eliminado)
  */
 export const adminUpdateLensTreatment = async (id: string,
     lensTreatmentInput: LensTreatmentInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminUpdateLensTreatmentResponse> => {
@@ -8011,7 +8737,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminUpdateLensTreatmentMutationError = ProblemResponse
     export type AdminUpdateLensTreatmentMutationVariables = {id: string;data: LensTreatmentInput}
 
-    /** @summary Reemplaza los datos de un tratamiento; se desactiva, no se borra */
+    /** @summary Reemplaza los datos de un tratamiento (404 si está eliminado) */
 export const useAdminUpdateLensTreatment = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLensTreatment>>, TError,AdminUpdateLensTreatmentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -8021,6 +8747,198 @@ export const useAdminUpdateLensTreatment = <TError = ProblemResponse,
         TContext
       > => {
       return useMutation(getAdminUpdateLensTreatmentMutationOptions(options), queryClient);
+    }
+
+export type adminSetLensTreatmentActiveResponse200 = {
+  data: AdminLensTreatment
+  status: 200
+}
+
+export type adminSetLensTreatmentActiveResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminSetLensTreatmentActiveResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminSetLensTreatmentActiveResponseSuccess = (adminSetLensTreatmentActiveResponse200) & {
+  headers: Headers;
+};
+export type adminSetLensTreatmentActiveResponseError = (adminSetLensTreatmentActiveResponse400 | adminSetLensTreatmentActiveResponse404) & {
+  headers: Headers;
+};
+
+export type adminSetLensTreatmentActiveResponse = (adminSetLensTreatmentActiveResponseSuccess | adminSetLensTreatmentActiveResponseError)
+
+export const getAdminSetLensTreatmentActiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/lens-treatments/${id}`
+}
+
+/**
+ * @summary Activa o desactiva un tratamiento sin tocar sus demás datos
+ */
+export const adminSetLensTreatmentActive = async (id: string,
+    activeInput: ActiveInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminSetLensTreatmentActiveResponse> => {
+
+  return apiFetch<adminSetLensTreatmentActiveResponse>(getAdminSetLensTreatmentActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activeInput)
+  }
+);}
+
+
+
+
+
+export const getAdminSetLensTreatmentActiveMutationKey = () => ['adminSetLensTreatmentActive'] as const;
+
+export const getAdminSetLensTreatmentActiveMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetLensTreatmentActive>>, TError,AdminSetLensTreatmentActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetLensTreatmentActive>>, TError,AdminSetLensTreatmentActiveMutationVariables, TContext> => {
+
+const mutationKey = getAdminSetLensTreatmentActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetLensTreatmentActive>>, AdminSetLensTreatmentActiveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSetLensTreatmentActive(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetLensTreatmentActiveMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetLensTreatmentActive>>>
+    export type AdminSetLensTreatmentActiveMutationBody = ActiveInput
+    export type AdminSetLensTreatmentActiveMutationError = ProblemResponse
+    export type AdminSetLensTreatmentActiveMutationVariables = {id: string;data: ActiveInput}
+
+    /** @summary Activa o desactiva un tratamiento sin tocar sus demás datos */
+export const useAdminSetLensTreatmentActive = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetLensTreatmentActive>>, TError,AdminSetLensTreatmentActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetLensTreatmentActive>>,
+        TError,
+        AdminSetLensTreatmentActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSetLensTreatmentActiveMutationOptions(options), queryClient);
+    }
+
+export type adminDeleteLensTreatmentResponse204 = {
+  data: void
+  status: 204
+}
+
+export type adminDeleteLensTreatmentResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminDeleteLensTreatmentResponseSuccess = (adminDeleteLensTreatmentResponse204) & {
+  headers: Headers;
+};
+export type adminDeleteLensTreatmentResponseError = (adminDeleteLensTreatmentResponse404) & {
+  headers: Headers;
+};
+
+export type adminDeleteLensTreatmentResponse = (adminDeleteLensTreatmentResponseSuccess | adminDeleteLensTreatmentResponseError)
+
+export const getAdminDeleteLensTreatmentUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/lens-treatments/${id}`
+}
+
+/**
+ * El tratamiento se marca como eliminado y queda inactivo. Los pedidos conservan el nombre, el slug y el precio con que se compró; en un carrito, la línea que lo lleva queda como no disponible (igual que con uno inactivo). Su slug queda libre para otro tratamiento. No se puede deshacer desde la API.
+ * @summary Elimina un tratamiento (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const adminDeleteLensTreatment = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteLensTreatmentResponse> => {
+
+  return apiFetch<adminDeleteLensTreatmentResponse>(getAdminDeleteLensTreatmentUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeleteLensTreatmentMutationKey = () => ['adminDeleteLensTreatment'] as const;
+
+export const getAdminDeleteLensTreatmentMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLensTreatment>>, TError,AdminDeleteLensTreatmentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLensTreatment>>, TError,AdminDeleteLensTreatmentMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteLensTreatmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteLensTreatment>>, AdminDeleteLensTreatmentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteLensTreatment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteLensTreatmentMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteLensTreatment>>>
+
+    export type AdminDeleteLensTreatmentMutationError = ProblemResponse
+    export type AdminDeleteLensTreatmentMutationVariables = {id: string}
+
+    /**
+ * El tratamiento se marca como eliminado y queda inactivo. Los pedidos conservan el nombre, el slug y el precio con que se compró; en un carrito, la línea que lo lleva queda como no disponible (igual que con uno inactivo). Su slug queda libre para otro tratamiento. No se puede deshacer desde la API.
+ * @summary Elimina un tratamiento (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const useAdminDeleteLensTreatment = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLensTreatment>>, TError,AdminDeleteLensTreatmentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteLensTreatment>>,
+        TError,
+        AdminDeleteLensTreatmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteLensTreatmentMutationOptions(options), queryClient);
     }
 
 export type adminListCatalogsResponse200 = {
@@ -8044,7 +8962,7 @@ export const getAdminListCatalogsUrl = () => {
 }
 
 /**
- * @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor
+ * @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor
  */
 export const adminListCatalogs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<adminListCatalogsResponse> => {
 
@@ -8090,7 +9008,7 @@ export type AdminListCatalogsQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type AdminListCatalogsQueryError = unknown
 
 
-/** @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor */
+/** @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor */
 export function useAdminListCatalogs<TData = Awaited<ReturnType<typeof adminListCatalogs>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListCatalogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8101,7 +9019,7 @@ export function useAdminListCatalogs<TData = Awaited<ReturnType<typeof adminList
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor */
+/** @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor */
 export function useAdminListCatalogs<TData = Awaited<ReturnType<typeof adminListCatalogs>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListCatalogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8112,12 +9030,12 @@ export function useAdminListCatalogs<TData = Awaited<ReturnType<typeof adminList
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor */
+/** @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor */
 export function useAdminListCatalogs<TData = Awaited<ReturnType<typeof adminListCatalogs>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListCatalogs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor */
+/** @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor */
 export function useAdminListCatalogs<TData = Awaited<ReturnType<typeof adminListCatalogs>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListCatalogs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -8169,7 +9087,7 @@ export const getAdminCreateCatalogValueUrl = (catalog: CatalogKind,) => {
 }
 
 /**
- * `400` en `lens_type` y `replacement`, con código inválido o repetido, o con `swatch` faltante o inválido. `404` si el catálogo no existe.
+ * `400` en `lens_type` y `replacement`, con código inválido o repetido (también si el código era de un valor eliminado: no se reutiliza), o con `swatch` faltante o inválido. `404` si el catálogo no existe.
  * @summary Agrega un valor al final de un catálogo descriptivo
  */
 export const adminCreateCatalogValue = async (catalog: CatalogKind,
@@ -8223,7 +9141,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminCreateCatalogValueMutationVariables = {catalog: CatalogKind;data: CatalogValueInput}
 
     /**
- * `400` en `lens_type` y `replacement`, con código inválido o repetido, o con `swatch` faltante o inválido. `404` si el catálogo no existe.
+ * `400` en `lens_type` y `replacement`, con código inválido o repetido (también si el código era de un valor eliminado: no se reutiliza), o con `swatch` faltante o inválido. `404` si el catálogo no existe.
  * @summary Agrega un valor al final de un catálogo descriptivo
  */
 export const useAdminCreateCatalogValue = <TError = ProblemResponse,
@@ -8236,6 +9154,134 @@ export const useAdminCreateCatalogValue = <TError = ProblemResponse,
       > => {
       return useMutation(getAdminCreateCatalogValueMutationOptions(options), queryClient);
     }
+
+export type adminGetCatalogValueResponse200 = {
+  data: CatalogValue
+  status: 200
+}
+
+export type adminGetCatalogValueResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetCatalogValueResponseSuccess = (adminGetCatalogValueResponse200) & {
+  headers: Headers;
+};
+export type adminGetCatalogValueResponseError = (adminGetCatalogValueResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetCatalogValueResponse = (adminGetCatalogValueResponseSuccess | adminGetCatalogValueResponseError)
+
+export const getAdminGetCatalogValueUrl = (catalog: CatalogKind,
+    code: string,) => {
+
+
+
+
+  return `/v1/admin/catalogs/${catalog}/values/${code}`
+}
+
+/**
+ * @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado)
+ */
+export const adminGetCatalogValue = async (catalog: CatalogKind,
+    code: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetCatalogValueResponse> => {
+
+  return apiFetch<adminGetCatalogValueResponse>(getAdminGetCatalogValueUrl(catalog,code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetCatalogValueQueryKey = (catalog: CatalogKind,
+    code: string,) => {
+    return [
+    `/v1/admin/catalogs/${catalog}/values/${code}`
+    ] as const;
+    }
+
+
+export const getAdminGetCatalogValueQueryOptions = <TData = Awaited<ReturnType<typeof adminGetCatalogValue>>, TError = ProblemResponse>(catalog: CatalogKind,
+    code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetCatalogValue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetCatalogValueQueryKey(catalog,code);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetCatalogValue>>> = ({ signal }) => adminGetCatalogValue(catalog,code, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: catalog !== null && catalog !== undefined && code !== null && code !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetCatalogValue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetCatalogValueQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetCatalogValue>>>
+export type AdminGetCatalogValueQueryError = ProblemResponse
+
+
+/** @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado) */
+export function useAdminGetCatalogValue<TData = Awaited<ReturnType<typeof adminGetCatalogValue>>, TError = ProblemResponse>(
+ catalog: CatalogKind,
+    code: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetCatalogValue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetCatalogValue>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetCatalogValue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado) */
+export function useAdminGetCatalogValue<TData = Awaited<ReturnType<typeof adminGetCatalogValue>>, TError = ProblemResponse>(
+ catalog: CatalogKind,
+    code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetCatalogValue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetCatalogValue>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetCatalogValue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado) */
+export function useAdminGetCatalogValue<TData = Awaited<ReturnType<typeof adminGetCatalogValue>>, TError = ProblemResponse>(
+ catalog: CatalogKind,
+    code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetCatalogValue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado) */
+export function useAdminGetCatalogValue<TData = Awaited<ReturnType<typeof adminGetCatalogValue>>, TError = ProblemResponse>(
+ catalog: CatalogKind,
+    code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetCatalogValue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetCatalogValueQueryOptions(catalog,code,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type adminUpdateCatalogValueResponse200 = {
   data: CatalogValue
@@ -8271,6 +9317,7 @@ export const getAdminUpdateCatalogValueUrl = (catalog: CatalogKind,
 }
 
 /**
+ * Edición parcial. Con solo `{ "active": … }` es el interruptor de activar/desactivar del listado (el equivalente a `ActiveInput` de otros recursos): no toca los demás campos. Registra quién y cuándo lo modificó. `404` si el valor no existe o está eliminado.
  * @summary Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema
  */
 export const adminUpdateCatalogValue = async (catalog: CatalogKind,
@@ -8324,7 +9371,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminUpdateCatalogValueMutationError = ProblemResponse
     export type AdminUpdateCatalogValueMutationVariables = {catalog: CatalogKind;code: string;data: CatalogValuePatch}
 
-    /** @summary Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema */
+    /**
+ * Edición parcial. Con solo `{ "active": … }` es el interruptor de activar/desactivar del listado (el equivalente a `ActiveInput` de otros recursos): no toca los demás campos. Registra quién y cuándo lo modificó. `404` si el valor no existe o está eliminado.
+ * @summary Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema
+ */
 export const useAdminUpdateCatalogValue = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateCatalogValue>>, TError,AdminUpdateCatalogValueMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -8370,8 +9420,8 @@ export const getAdminDeleteCatalogValueUrl = (catalog: CatalogKind,
 }
 
 /**
- * `409` si es de sistema o si lo usa algún producto (el `detail` dice cuántos): en ese caso se oculta.
- * @summary Borra un valor que no es de sistema y que ningún producto usa
+ * El valor se marca como eliminado y queda oculto: deja de verse en el admin y en la tienda (también con `include_hidden`), y ya no es válido para productos o variantes. Su código no se libera para un valor nuevo, porque productos, variantes y pedidos guardan el código. `409` si es de sistema o si lo usa algún producto no eliminado (el `detail` dice cuántos): en ese caso se oculta. `404` si no existe o ya estaba eliminado. No se puede deshacer desde la API.
+ * @summary Elimina un valor que no es de sistema y que ningún producto usa (lógico: is_deleted)
  */
 export const adminDeleteCatalogValue = async (catalog: CatalogKind,
     code: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteCatalogValueResponse> => {
@@ -8424,8 +9474,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminDeleteCatalogValueMutationVariables = {catalog: CatalogKind;code: string}
 
     /**
- * `409` si es de sistema o si lo usa algún producto (el `detail` dice cuántos): en ese caso se oculta.
- * @summary Borra un valor que no es de sistema y que ningún producto usa
+ * El valor se marca como eliminado y queda oculto: deja de verse en el admin y en la tienda (también con `include_hidden`), y ya no es válido para productos o variantes. Su código no se libera para un valor nuevo, porque productos, variantes y pedidos guardan el código. `409` si es de sistema o si lo usa algún producto no eliminado (el `detail` dice cuántos): en ese caso se oculta. `404` si no existe o ya estaba eliminado. No se puede deshacer desde la API.
+ * @summary Elimina un valor que no es de sistema y que ningún producto usa (lógico: is_deleted)
  */
 export const useAdminDeleteCatalogValue = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteCatalogValue>>, TError,AdminDeleteCatalogValueMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -8535,8 +9585,121 @@ export const useAdminReorderCatalog = <TError = ProblemResponse,
       return useMutation(getAdminReorderCatalogMutationOptions(options), queryClient);
     }
 
+export type adminListBrandsResponse200 = {
+  data: AdminListBrands200
+  status: 200
+}
+
+export type adminListBrandsResponseSuccess = (adminListBrandsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type adminListBrandsResponse = (adminListBrandsResponseSuccess)
+
+export const getAdminListBrandsUrl = () => {
+
+
+
+
+  return `/v1/admin/brands`
+}
+
+/**
+ * @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre
+ */
+export const adminListBrands = async ( options?: Parameters<typeof apiFetch>[1]): Promise<adminListBrandsResponse> => {
+
+  return apiFetch<adminListBrandsResponse>(getAdminListBrandsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListBrandsQueryKey = () => {
+    return [
+    `/v1/admin/brands`
+    ] as const;
+    }
+
+
+export const getAdminListBrandsQueryOptions = <TData = Awaited<ReturnType<typeof adminListBrands>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListBrands>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListBrandsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListBrands>>> = ({ signal }) => adminListBrands({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListBrands>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminListBrandsQueryResult = NonNullable<Awaited<ReturnType<typeof adminListBrands>>>
+export type AdminListBrandsQueryError = unknown
+
+
+/** @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre */
+export function useAdminListBrands<TData = Awaited<ReturnType<typeof adminListBrands>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListBrands>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListBrands>>,
+          TError,
+          Awaited<ReturnType<typeof adminListBrands>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre */
+export function useAdminListBrands<TData = Awaited<ReturnType<typeof adminListBrands>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListBrands>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListBrands>>,
+          TError,
+          Awaited<ReturnType<typeof adminListBrands>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre */
+export function useAdminListBrands<TData = Awaited<ReturnType<typeof adminListBrands>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListBrands>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre */
+export function useAdminListBrands<TData = Awaited<ReturnType<typeof adminListBrands>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListBrands>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminListBrandsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type adminCreateBrandResponse201 = {
-  data: Brand
+  data: AdminBrand
   status: 201
 }
 
@@ -8568,7 +9731,7 @@ export const getAdminCreateBrandUrl = () => {
 }
 
 /**
- * @summary Crea una marca
+ * @summary Crea una marca (activa)
  */
 export const adminCreateBrand = async (brandInput: BrandInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminCreateBrandResponse> => {
 
@@ -8619,7 +9782,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminCreateBrandMutationError = ProblemResponse
     export type AdminCreateBrandMutationVariables = {data: BrandInput}
 
-    /** @summary Crea una marca */
+    /** @summary Crea una marca (activa) */
 export const useAdminCreateBrand = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateBrand>>, TError,AdminCreateBrandMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -8629,6 +9792,429 @@ export const useAdminCreateBrand = <TError = ProblemResponse,
         TContext
       > => {
       return useMutation(getAdminCreateBrandMutationOptions(options), queryClient);
+    }
+
+export type adminGetBrandResponse200 = {
+  data: AdminBrand
+  status: 200
+}
+
+export type adminGetBrandResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetBrandResponseSuccess = (adminGetBrandResponse200) & {
+  headers: Headers;
+};
+export type adminGetBrandResponseError = (adminGetBrandResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetBrandResponse = (adminGetBrandResponseSuccess | adminGetBrandResponseError)
+
+export const getAdminGetBrandUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/brands/${id}`
+}
+
+/**
+ * @summary Una marca (404 si no existe o está eliminada)
+ */
+export const adminGetBrand = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetBrandResponse> => {
+
+  return apiFetch<adminGetBrandResponse>(getAdminGetBrandUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetBrandQueryKey = (id: string,) => {
+    return [
+    `/v1/admin/brands/${id}`
+    ] as const;
+    }
+
+
+export const getAdminGetBrandQueryOptions = <TData = Awaited<ReturnType<typeof adminGetBrand>>, TError = ProblemResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetBrand>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetBrandQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetBrand>>> = ({ signal }) => adminGetBrand(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetBrand>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetBrandQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetBrand>>>
+export type AdminGetBrandQueryError = ProblemResponse
+
+
+/** @summary Una marca (404 si no existe o está eliminada) */
+export function useAdminGetBrand<TData = Awaited<ReturnType<typeof adminGetBrand>>, TError = ProblemResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetBrand>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetBrand>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetBrand>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Una marca (404 si no existe o está eliminada) */
+export function useAdminGetBrand<TData = Awaited<ReturnType<typeof adminGetBrand>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetBrand>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetBrand>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetBrand>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Una marca (404 si no existe o está eliminada) */
+export function useAdminGetBrand<TData = Awaited<ReturnType<typeof adminGetBrand>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetBrand>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Una marca (404 si no existe o está eliminada) */
+export function useAdminGetBrand<TData = Awaited<ReturnType<typeof adminGetBrand>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetBrand>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetBrandQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type adminUpdateBrandResponse200 = {
+  data: AdminBrand
+  status: 200
+}
+
+export type adminUpdateBrandResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminUpdateBrandResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminUpdateBrandResponse409 = {
+  data: ProblemResponse
+  status: 409
+}
+
+export type adminUpdateBrandResponseSuccess = (adminUpdateBrandResponse200) & {
+  headers: Headers;
+};
+export type adminUpdateBrandResponseError = (adminUpdateBrandResponse400 | adminUpdateBrandResponse404 | adminUpdateBrandResponse409) & {
+  headers: Headers;
+};
+
+export type adminUpdateBrandResponse = (adminUpdateBrandResponseSuccess | adminUpdateBrandResponseError)
+
+export const getAdminUpdateBrandUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/brands/${id}`
+}
+
+/**
+ * @summary Cambia el nombre y el slug de una marca
+ */
+export const adminUpdateBrand = async (id: string,
+    brandInput: BrandInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminUpdateBrandResponse> => {
+
+  return apiFetch<adminUpdateBrandResponse>(getAdminUpdateBrandUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(brandInput)
+  }
+);}
+
+
+
+
+
+export const getAdminUpdateBrandMutationKey = () => ['adminUpdateBrand'] as const;
+
+export const getAdminUpdateBrandMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateBrand>>, TError,AdminUpdateBrandMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateBrand>>, TError,AdminUpdateBrandMutationVariables, TContext> => {
+
+const mutationKey = getAdminUpdateBrandMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateBrand>>, AdminUpdateBrandMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdateBrand(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateBrandMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateBrand>>>
+    export type AdminUpdateBrandMutationBody = BrandInput
+    export type AdminUpdateBrandMutationError = ProblemResponse
+    export type AdminUpdateBrandMutationVariables = {id: string;data: BrandInput}
+
+    /** @summary Cambia el nombre y el slug de una marca */
+export const useAdminUpdateBrand = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateBrand>>, TError,AdminUpdateBrandMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateBrand>>,
+        TError,
+        AdminUpdateBrandMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminUpdateBrandMutationOptions(options), queryClient);
+    }
+
+export type adminSetBrandActiveResponse200 = {
+  data: AdminBrand
+  status: 200
+}
+
+export type adminSetBrandActiveResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminSetBrandActiveResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminSetBrandActiveResponseSuccess = (adminSetBrandActiveResponse200) & {
+  headers: Headers;
+};
+export type adminSetBrandActiveResponseError = (adminSetBrandActiveResponse400 | adminSetBrandActiveResponse404) & {
+  headers: Headers;
+};
+
+export type adminSetBrandActiveResponse = (adminSetBrandActiveResponseSuccess | adminSetBrandActiveResponseError)
+
+export const getAdminSetBrandActiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/brands/${id}`
+}
+
+/**
+ * Una marca inactiva desaparece de la tienda con todos sus productos: sale del listado de marcas y de los filtros, y sus productos dejan el catálogo, la búsqueda, el detalle (404), las facetas y los destacados; no se pueden agregar al carrito ni a favoritos, una línea existente queda `purchasable: false` y el checkout responde 409. Tampoco se ofrece al elegir marca en el admin. Los productos no se modifican (conservan su `active`), el admin los sigue viendo y editando, y al reactivar la marca vuelven. Por la caché del catálogo (`s-maxage=300`) el cambio puede tardar hasta 5 min en verse en la tienda.
+ * @summary Activa o desactiva una marca sin tocar sus demás datos
+ */
+export const adminSetBrandActive = async (id: string,
+    activeInput: ActiveInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminSetBrandActiveResponse> => {
+
+  return apiFetch<adminSetBrandActiveResponse>(getAdminSetBrandActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activeInput)
+  }
+);}
+
+
+
+
+
+export const getAdminSetBrandActiveMutationKey = () => ['adminSetBrandActive'] as const;
+
+export const getAdminSetBrandActiveMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetBrandActive>>, TError,AdminSetBrandActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetBrandActive>>, TError,AdminSetBrandActiveMutationVariables, TContext> => {
+
+const mutationKey = getAdminSetBrandActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetBrandActive>>, AdminSetBrandActiveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSetBrandActive(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetBrandActiveMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetBrandActive>>>
+    export type AdminSetBrandActiveMutationBody = ActiveInput
+    export type AdminSetBrandActiveMutationError = ProblemResponse
+    export type AdminSetBrandActiveMutationVariables = {id: string;data: ActiveInput}
+
+    /**
+ * Una marca inactiva desaparece de la tienda con todos sus productos: sale del listado de marcas y de los filtros, y sus productos dejan el catálogo, la búsqueda, el detalle (404), las facetas y los destacados; no se pueden agregar al carrito ni a favoritos, una línea existente queda `purchasable: false` y el checkout responde 409. Tampoco se ofrece al elegir marca en el admin. Los productos no se modifican (conservan su `active`), el admin los sigue viendo y editando, y al reactivar la marca vuelven. Por la caché del catálogo (`s-maxage=300`) el cambio puede tardar hasta 5 min en verse en la tienda.
+ * @summary Activa o desactiva una marca sin tocar sus demás datos
+ */
+export const useAdminSetBrandActive = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetBrandActive>>, TError,AdminSetBrandActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetBrandActive>>,
+        TError,
+        AdminSetBrandActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSetBrandActiveMutationOptions(options), queryClient);
+    }
+
+export type adminDeleteBrandResponse204 = {
+  data: void
+  status: 204
+}
+
+export type adminDeleteBrandResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminDeleteBrandResponse409 = {
+  data: ProblemResponse
+  status: 409
+}
+
+export type adminDeleteBrandResponseSuccess = (adminDeleteBrandResponse204) & {
+  headers: Headers;
+};
+export type adminDeleteBrandResponseError = (adminDeleteBrandResponse404 | adminDeleteBrandResponse409) & {
+  headers: Headers;
+};
+
+export type adminDeleteBrandResponse = (adminDeleteBrandResponseSuccess | adminDeleteBrandResponseError)
+
+export const getAdminDeleteBrandUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/brands/${id}`
+}
+
+/**
+ * La marca se marca como eliminada y queda inactiva; su nombre y su slug quedan libres para otra marca. Si tiene productos no eliminados (activos o no) responde 409: hay que eliminarlos o cambiarlos de marca antes. No se puede deshacer desde la API.
+ * @summary Elimina una marca (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const adminDeleteBrand = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteBrandResponse> => {
+
+  return apiFetch<adminDeleteBrandResponse>(getAdminDeleteBrandUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeleteBrandMutationKey = () => ['adminDeleteBrand'] as const;
+
+export const getAdminDeleteBrandMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteBrand>>, TError,AdminDeleteBrandMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteBrand>>, TError,AdminDeleteBrandMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteBrandMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteBrand>>, AdminDeleteBrandMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteBrand(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteBrandMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteBrand>>>
+
+    export type AdminDeleteBrandMutationError = ProblemResponse
+    export type AdminDeleteBrandMutationVariables = {id: string}
+
+    /**
+ * La marca se marca como eliminada y queda inactiva; su nombre y su slug quedan libres para otra marca. Si tiene productos no eliminados (activos o no) responde 409: hay que eliminarlos o cambiarlos de marca antes. No se puede deshacer desde la API.
+ * @summary Elimina una marca (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const useAdminDeleteBrand = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteBrand>>, TError,AdminDeleteBrandMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteBrand>>,
+        TError,
+        AdminDeleteBrandMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteBrandMutationOptions(options), queryClient);
     }
 
 export type adminListProductsResponse200 = {
@@ -8666,7 +10252,7 @@ export const getAdminListProductsUrl = (params?: AdminListProductsParams,) => {
 }
 
 /**
- * @summary Productos, incluidos los inactivos
+ * @summary Productos, incluidos los inactivos (nunca los eliminados)
  */
 export const adminListProducts = async (params?: AdminListProductsParams, options?: Parameters<typeof apiFetch>[1]): Promise<adminListProductsResponse> => {
 
@@ -8712,7 +10298,7 @@ export type AdminListProductsQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type AdminListProductsQueryError = ProblemResponse
 
 
-/** @summary Productos, incluidos los inactivos */
+/** @summary Productos, incluidos los inactivos (nunca los eliminados) */
 export function useAdminListProducts<TData = Awaited<ReturnType<typeof adminListProducts>>, TError = ProblemResponse>(
  params: undefined |  AdminListProductsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListProducts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8723,7 +10309,7 @@ export function useAdminListProducts<TData = Awaited<ReturnType<typeof adminList
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Productos, incluidos los inactivos */
+/** @summary Productos, incluidos los inactivos (nunca los eliminados) */
 export function useAdminListProducts<TData = Awaited<ReturnType<typeof adminListProducts>>, TError = ProblemResponse>(
  params?: AdminListProductsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListProducts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8734,12 +10320,12 @@ export function useAdminListProducts<TData = Awaited<ReturnType<typeof adminList
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Productos, incluidos los inactivos */
+/** @summary Productos, incluidos los inactivos (nunca los eliminados) */
 export function useAdminListProducts<TData = Awaited<ReturnType<typeof adminListProducts>>, TError = ProblemResponse>(
  params?: AdminListProductsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListProducts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Productos, incluidos los inactivos */
+/** @summary Productos, incluidos los inactivos (nunca los eliminados) */
 export function useAdminListProducts<TData = Awaited<ReturnType<typeof adminListProducts>>, TError = ProblemResponse>(
  params?: AdminListProductsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListProducts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -8854,6 +10440,318 @@ export const useAdminCreateProduct = <TError = ProblemResponse,
       return useMutation(getAdminCreateProductMutationOptions(options), queryClient);
     }
 
+export type adminGetProductResponse200 = {
+  data: AdminProduct
+  status: 200
+}
+
+export type adminGetProductResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetProductResponseSuccess = (adminGetProductResponse200) & {
+  headers: Headers;
+};
+export type adminGetProductResponseError = (adminGetProductResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetProductResponse = (adminGetProductResponseSuccess | adminGetProductResponseError)
+
+export const getAdminGetProductUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/products/${id}`
+}
+
+/**
+ * @summary Un producto (404 si no existe o está eliminado)
+ */
+export const adminGetProduct = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetProductResponse> => {
+
+  return apiFetch<adminGetProductResponse>(getAdminGetProductUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetProductQueryKey = (id: string,) => {
+    return [
+    `/v1/admin/products/${id}`
+    ] as const;
+    }
+
+
+export const getAdminGetProductQueryOptions = <TData = Awaited<ReturnType<typeof adminGetProduct>>, TError = ProblemResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetProduct>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetProductQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetProduct>>> = ({ signal }) => adminGetProduct(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetProduct>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetProductQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetProduct>>>
+export type AdminGetProductQueryError = ProblemResponse
+
+
+/** @summary Un producto (404 si no existe o está eliminado) */
+export function useAdminGetProduct<TData = Awaited<ReturnType<typeof adminGetProduct>>, TError = ProblemResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetProduct>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetProduct>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetProduct>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un producto (404 si no existe o está eliminado) */
+export function useAdminGetProduct<TData = Awaited<ReturnType<typeof adminGetProduct>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetProduct>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetProduct>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetProduct>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un producto (404 si no existe o está eliminado) */
+export function useAdminGetProduct<TData = Awaited<ReturnType<typeof adminGetProduct>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetProduct>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Un producto (404 si no existe o está eliminado) */
+export function useAdminGetProduct<TData = Awaited<ReturnType<typeof adminGetProduct>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetProduct>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetProductQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type adminSetProductActiveResponse200 = {
+  data: AdminProduct
+  status: 200
+}
+
+export type adminSetProductActiveResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminSetProductActiveResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminSetProductActiveResponseSuccess = (adminSetProductActiveResponse200) & {
+  headers: Headers;
+};
+export type adminSetProductActiveResponseError = (adminSetProductActiveResponse400 | adminSetProductActiveResponse404) & {
+  headers: Headers;
+};
+
+export type adminSetProductActiveResponse = (adminSetProductActiveResponseSuccess | adminSetProductActiveResponseError)
+
+export const getAdminSetProductActiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/products/${id}`
+}
+
+/**
+ * @summary Activa o desactiva un producto sin tocar sus demás datos
+ */
+export const adminSetProductActive = async (id: string,
+    activeInput: ActiveInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminSetProductActiveResponse> => {
+
+  return apiFetch<adminSetProductActiveResponse>(getAdminSetProductActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activeInput)
+  }
+);}
+
+
+
+
+
+export const getAdminSetProductActiveMutationKey = () => ['adminSetProductActive'] as const;
+
+export const getAdminSetProductActiveMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetProductActive>>, TError,AdminSetProductActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetProductActive>>, TError,AdminSetProductActiveMutationVariables, TContext> => {
+
+const mutationKey = getAdminSetProductActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetProductActive>>, AdminSetProductActiveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSetProductActive(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetProductActiveMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetProductActive>>>
+    export type AdminSetProductActiveMutationBody = ActiveInput
+    export type AdminSetProductActiveMutationError = ProblemResponse
+    export type AdminSetProductActiveMutationVariables = {id: string;data: ActiveInput}
+
+    /** @summary Activa o desactiva un producto sin tocar sus demás datos */
+export const useAdminSetProductActive = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetProductActive>>, TError,AdminSetProductActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetProductActive>>,
+        TError,
+        AdminSetProductActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSetProductActiveMutationOptions(options), queryClient);
+    }
+
+export type adminDeleteProductResponse204 = {
+  data: void
+  status: 204
+}
+
+export type adminDeleteProductResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminDeleteProductResponseSuccess = (adminDeleteProductResponse204) & {
+  headers: Headers;
+};
+export type adminDeleteProductResponseError = (adminDeleteProductResponse404) & {
+  headers: Headers;
+};
+
+export type adminDeleteProductResponse = (adminDeleteProductResponseSuccess | adminDeleteProductResponseError)
+
+export const getAdminDeleteProductUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/products/${id}`
+}
+
+/**
+ * El producto se marca como eliminado y queda inactivo; sus pedidos lo siguen mostrando. Su slug queda libre para otro producto. No se puede deshacer desde la API.
+ * @summary Elimina un producto (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const adminDeleteProduct = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteProductResponse> => {
+
+  return apiFetch<adminDeleteProductResponse>(getAdminDeleteProductUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeleteProductMutationKey = () => ['adminDeleteProduct'] as const;
+
+export const getAdminDeleteProductMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteProduct>>, TError,AdminDeleteProductMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteProduct>>, TError,AdminDeleteProductMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteProduct>>, AdminDeleteProductMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteProduct(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteProductMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteProduct>>>
+
+    export type AdminDeleteProductMutationError = ProblemResponse
+    export type AdminDeleteProductMutationVariables = {id: string}
+
+    /**
+ * El producto se marca como eliminado y queda inactivo; sus pedidos lo siguen mostrando. Su slug queda libre para otro producto. No se puede deshacer desde la API.
+ * @summary Elimina un producto (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+export const useAdminDeleteProduct = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteProduct>>, TError,AdminDeleteProductMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteProduct>>,
+        TError,
+        AdminDeleteProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteProductMutationOptions(options), queryClient);
+    }
+
 export type adminUpdateProductResponse200 = {
   data: AdminProduct
   status: 200
@@ -8961,12 +10859,19 @@ export type adminListVariantsResponse200 = {
   status: 200
 }
 
+export type adminListVariantsResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
 export type adminListVariantsResponseSuccess = (adminListVariantsResponse200) & {
   headers: Headers;
 };
-;
+export type adminListVariantsResponseError = (adminListVariantsResponse404) & {
+  headers: Headers;
+};
 
-export type adminListVariantsResponse = (adminListVariantsResponseSuccess)
+export type adminListVariantsResponse = (adminListVariantsResponseSuccess | adminListVariantsResponseError)
 
 export const getAdminListVariantsUrl = (params: AdminListVariantsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -8984,7 +10889,7 @@ export const getAdminListVariantsUrl = (params: AdminListVariantsParams,) => {
 }
 
 /**
- * @summary Variantes de un producto, incluidas las inactivas
+ * @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado)
  */
 export const adminListVariants = async (params: AdminListVariantsParams, options?: Parameters<typeof apiFetch>[1]): Promise<adminListVariantsResponse> => {
 
@@ -9008,7 +10913,7 @@ export const getAdminListVariantsQueryKey = (params?: AdminListVariantsParams,) 
     }
 
 
-export const getAdminListVariantsQueryOptions = <TData = Awaited<ReturnType<typeof adminListVariants>>, TError = unknown>(params: AdminListVariantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListVariants>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getAdminListVariantsQueryOptions = <TData = Awaited<ReturnType<typeof adminListVariants>>, TError = ProblemResponse>(params: AdminListVariantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListVariants>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -9027,11 +10932,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type AdminListVariantsQueryResult = NonNullable<Awaited<ReturnType<typeof adminListVariants>>>
-export type AdminListVariantsQueryError = unknown
+export type AdminListVariantsQueryError = ProblemResponse
 
 
-/** @summary Variantes de un producto, incluidas las inactivas */
-export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = unknown>(
+/** @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado) */
+export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = ProblemResponse>(
  params: AdminListVariantsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListVariants>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof adminListVariants>>,
@@ -9041,8 +10946,8 @@ export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminList
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Variantes de un producto, incluidas las inactivas */
-export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = unknown>(
+/** @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado) */
+export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = ProblemResponse>(
  params: AdminListVariantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListVariants>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof adminListVariants>>,
@@ -9052,13 +10957,13 @@ export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminList
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Variantes de un producto, incluidas las inactivas */
-export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = unknown>(
+/** @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado) */
+export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = ProblemResponse>(
  params: AdminListVariantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListVariants>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Variantes de un producto, incluidas las inactivas */
-export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = unknown>(
+/** @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado) */
+export function useAdminListVariants<TData = Awaited<ReturnType<typeof adminListVariants>>, TError = ProblemResponse>(
  params: AdminListVariantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListVariants>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -9177,6 +11082,323 @@ export const useAdminCreateVariant = <TError = ProblemResponse,
       return useMutation(getAdminCreateVariantMutationOptions(options), queryClient);
     }
 
+export type adminGetVariantResponse200 = {
+  data: AdminVariant
+  status: 200
+}
+
+export type adminGetVariantResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminGetVariantResponseSuccess = (adminGetVariantResponse200) & {
+  headers: Headers;
+};
+export type adminGetVariantResponseError = (adminGetVariantResponse404) & {
+  headers: Headers;
+};
+
+export type adminGetVariantResponse = (adminGetVariantResponseSuccess | adminGetVariantResponseError)
+
+export const getAdminGetVariantUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/variants/${id}`
+}
+
+/**
+ * @summary Una variante (404 si no existe, está eliminada o su producto está eliminado)
+ */
+export const adminGetVariant = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminGetVariantResponse> => {
+
+  return apiFetch<adminGetVariantResponse>(getAdminGetVariantUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetVariantQueryKey = (id: string,) => {
+    return [
+    `/v1/admin/variants/${id}`
+    ] as const;
+    }
+
+
+export const getAdminGetVariantQueryOptions = <TData = Awaited<ReturnType<typeof adminGetVariant>>, TError = ProblemResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetVariant>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetVariantQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetVariant>>> = ({ signal }) => adminGetVariant(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetVariant>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AdminGetVariantQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetVariant>>>
+export type AdminGetVariantQueryError = ProblemResponse
+
+
+/** @summary Una variante (404 si no existe, está eliminada o su producto está eliminado) */
+export function useAdminGetVariant<TData = Awaited<ReturnType<typeof adminGetVariant>>, TError = ProblemResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetVariant>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetVariant>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetVariant>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Una variante (404 si no existe, está eliminada o su producto está eliminado) */
+export function useAdminGetVariant<TData = Awaited<ReturnType<typeof adminGetVariant>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetVariant>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetVariant>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetVariant>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Una variante (404 si no existe, está eliminada o su producto está eliminado) */
+export function useAdminGetVariant<TData = Awaited<ReturnType<typeof adminGetVariant>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetVariant>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Una variante (404 si no existe, está eliminada o su producto está eliminado) */
+export function useAdminGetVariant<TData = Awaited<ReturnType<typeof adminGetVariant>>, TError = ProblemResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetVariant>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAdminGetVariantQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type adminSetVariantActiveResponse200 = {
+  data: AdminVariant
+  status: 200
+}
+
+export type adminSetVariantActiveResponse400 = {
+  data: ProblemResponse
+  status: 400
+}
+
+export type adminSetVariantActiveResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminSetVariantActiveResponseSuccess = (adminSetVariantActiveResponse200) & {
+  headers: Headers;
+};
+export type adminSetVariantActiveResponseError = (adminSetVariantActiveResponse400 | adminSetVariantActiveResponse404) & {
+  headers: Headers;
+};
+
+export type adminSetVariantActiveResponse = (adminSetVariantActiveResponseSuccess | adminSetVariantActiveResponseError)
+
+export const getAdminSetVariantActiveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/variants/${id}`
+}
+
+/**
+ * @summary Activa o desactiva una variante sin tocar sus demás datos
+ */
+export const adminSetVariantActive = async (id: string,
+    activeInput: ActiveInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminSetVariantActiveResponse> => {
+
+  return apiFetch<adminSetVariantActiveResponse>(getAdminSetVariantActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activeInput)
+  }
+);}
+
+
+
+
+
+export const getAdminSetVariantActiveMutationKey = () => ['adminSetVariantActive'] as const;
+
+export const getAdminSetVariantActiveMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetVariantActive>>, TError,AdminSetVariantActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetVariantActive>>, TError,AdminSetVariantActiveMutationVariables, TContext> => {
+
+const mutationKey = getAdminSetVariantActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetVariantActive>>, AdminSetVariantActiveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSetVariantActive(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetVariantActiveMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetVariantActive>>>
+    export type AdminSetVariantActiveMutationBody = ActiveInput
+    export type AdminSetVariantActiveMutationError = ProblemResponse
+    export type AdminSetVariantActiveMutationVariables = {id: string;data: ActiveInput}
+
+    /** @summary Activa o desactiva una variante sin tocar sus demás datos */
+export const useAdminSetVariantActive = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetVariantActive>>, TError,AdminSetVariantActiveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetVariantActive>>,
+        TError,
+        AdminSetVariantActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSetVariantActiveMutationOptions(options), queryClient);
+    }
+
+export type adminDeleteVariantResponse204 = {
+  data: void
+  status: 204
+}
+
+export type adminDeleteVariantResponse404 = {
+  data: ProblemResponse
+  status: 404
+}
+
+export type adminDeleteVariantResponse409 = {
+  data: ProblemResponse
+  status: 409
+}
+
+export type adminDeleteVariantResponseSuccess = (adminDeleteVariantResponse204) & {
+  headers: Headers;
+};
+export type adminDeleteVariantResponseError = (adminDeleteVariantResponse404 | adminDeleteVariantResponse409) & {
+  headers: Headers;
+};
+
+export type adminDeleteVariantResponse = (adminDeleteVariantResponseSuccess | adminDeleteVariantResponseError)
+
+export const getAdminDeleteVariantUrl = (id: string,) => {
+
+
+
+
+  return `/v1/admin/variants/${id}`
+}
+
+/**
+ * La variante se marca como eliminada y queda inactiva; los pedidos y el historial de existencias la conservan. Su SKU **no** se libera (los pedidos lo guardan), pero su combinación de parámetros sí. `409` si tiene piezas apartadas por pedidos sin pagar. No se puede deshacer desde la API.
+ * @summary Elimina una variante (lógico: is_deleted; deja de verse en el admin, la tienda y el inventario)
+ */
+export const adminDeleteVariant = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<adminDeleteVariantResponse> => {
+
+  return apiFetch<adminDeleteVariantResponse>(getAdminDeleteVariantUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeleteVariantMutationKey = () => ['adminDeleteVariant'] as const;
+
+export const getAdminDeleteVariantMutationOptions = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteVariant>>, TError,AdminDeleteVariantMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteVariant>>, TError,AdminDeleteVariantMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteVariantMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteVariant>>, AdminDeleteVariantMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteVariant(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteVariantMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteVariant>>>
+
+    export type AdminDeleteVariantMutationError = ProblemResponse
+    export type AdminDeleteVariantMutationVariables = {id: string}
+
+    /**
+ * La variante se marca como eliminada y queda inactiva; los pedidos y el historial de existencias la conservan. Su SKU **no** se libera (los pedidos lo guardan), pero su combinación de parámetros sí. `409` si tiene piezas apartadas por pedidos sin pagar. No se puede deshacer desde la API.
+ * @summary Elimina una variante (lógico: is_deleted; deja de verse en el admin, la tienda y el inventario)
+ */
+export const useAdminDeleteVariant = <TError = ProblemResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteVariant>>, TError,AdminDeleteVariantMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteVariant>>,
+        TError,
+        AdminDeleteVariantMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteVariantMutationOptions(options), queryClient);
+    }
+
 export type adminUpdateVariantResponse200 = {
   data: AdminVariant
   status: 200
@@ -9215,7 +11437,7 @@ export const getAdminUpdateVariantUrl = (id: string,) => {
 }
 
 /**
- * @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false)
+ * @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false; 404 si está eliminada)
  */
 export const adminUpdateVariant = async (id: string,
     variantInput: VariantInput, options?: Parameters<typeof apiFetch>[1]): Promise<adminUpdateVariantResponse> => {
@@ -9267,7 +11489,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminUpdateVariantMutationError = ProblemResponse
     export type AdminUpdateVariantMutationVariables = {id: string;data: VariantInput}
 
-    /** @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false) */
+    /** @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false; 404 si está eliminada) */
 export const useAdminUpdateVariant = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateVariant>>, TError,AdminUpdateVariantMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -9309,7 +11531,8 @@ export const getAdminImportVariantsUrl = () => {
 /**
  * Columnas: `product_slug,sku,sphere,cylinder,axis,addition,dominance,base_curve,diameter,color,price_cents,compare_at_cents,stock,on_demand,active`.
  * Requeridas: `product_slug`, `sku`, `base_curve`, `diameter`, `price_cents`, `stock`. Máximo 5 MB y 5,000 filas.
- * Una variante con `on_demand=true` debe llevar `stock=0`.
+ * Una variante con `on_demand=true` debe llevar `stock=0`. Un `sku` de una variante eliminada no se reutiliza ni la
+ * revive: esa fila falla.
  * El encabezado es la fila 1. Si hay errores no se aplica nada y se devuelven por fila.
  * @summary Carga masiva de variantes por CSV (upsert por sku, todo o nada)
  */
@@ -9365,7 +11588,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Columnas: `product_slug,sku,sphere,cylinder,axis,addition,dominance,base_curve,diameter,color,price_cents,compare_at_cents,stock,on_demand,active`.
  * Requeridas: `product_slug`, `sku`, `base_curve`, `diameter`, `price_cents`, `stock`. Máximo 5 MB y 5,000 filas.
- * Una variante con `on_demand=true` debe llevar `stock=0`.
+ * Una variante con `on_demand=true` debe llevar `stock=0`. Un `sku` de una variante eliminada no se reutiliza ni la
+ * revive: esa fila falla.
  * El encabezado es la fila 1. Si hay errores no se aplica nada y se devuelven por fila.
  * @summary Carga masiva de variantes por CSV (upsert por sku, todo o nada)
  */

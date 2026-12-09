@@ -64,15 +64,16 @@ test.describe("Checkout con sesion: ampliaciones", () => {
     ]);
     const alert = page.getByRole("main").getByRole("alert");
 
-    // 1. Simular 400 con problem+json, 502 de Mercado Pago, 500 y route.abort('failed').
+    // 1. Simular 400 con problem+json, 422, 502 de Mercado Pago, 500 y route.abort('failed').
     // 400: mensaje generico en espanol y boton disponible para reintentar
     await payButton(page).click();
     await expect(alert).toHaveText(GENERIC);
     await expect(payButton(page)).toBeEnabled();
 
-    // 422
+    // 422: desde SPEC 29 la API lo usa para micas sin graduación o sin DP y su detail en español se muestra tal cual.
+    // Sin micas en el carrito no hay paso de receta al cual volver: el aviso queda en Pago.
     await payButton(page).click();
-    await expect(alert).toHaveText(GENERIC);
+    await expect(alert).toHaveText("E2E: datos no procesables.");
     await expect(payButton(page)).toBeEnabled();
 
     // 500

@@ -124,7 +124,8 @@ test.describe("con armazón (sin receta)", () => {
   });
 });
 
-test("con lentes de contacto pide la receta antes de pagar", async ({ page, baseURL }) => {
+// SPEC 29: la receta es opcional; quien quiere adjunta la foto (o los valores) en el mismo paso y viaja en el POST.
+test("con lentes de contacto la receta es opcional y la foto adjunta viaja en el pago", async ({ page, baseURL }) => {
   test.skip(!process.env.E2E_LENS_SLUG, "Define E2E_LENS_SLUG");
   await anonCart(page, baseURL!, await addLensAnonymous(process.env.E2E_LENS_SLUG!));
   const sent: { body?: Record<string, unknown> } = {};
@@ -142,13 +143,16 @@ test("con lentes de contacto pide la receta antes de pagar", async ({ page, base
   await fillContact(page);
   await fillAddress(page);
   await expect(page.locator("#step-prescription-header")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#step-prescription-header")).toHaveText(/Receta \(opcional\)/);
   await expect(page.getByRole("button", { name: "Continuar", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continuar sin receta" })).toBeEnabled();
   await page.getByLabel("Foto o PDF de tu receta").setInputFiles({ name: "receta.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
-  await expect(page.getByText("Receta lista: receta.pdf")).toBeVisible();
+  await page.getByRole("button", { name: "Usar esta receta" }).click();
+  await expect(page.getByText("Receta lista: con foto")).toBeVisible();
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
   await page.getByRole("button", { name: "Pagar con Mercado Pago" }).click();
   await page.waitForURL(`**/pedido/${ORDER_ID}?t=tok-123`);
-  expect(sent.body).toMatchObject({ prescription_upload: { r2_key: "recetas/invitados/c/x.pdf" } });
+  expect(sent.body).toMatchObject({ prescription_upload: { r2_key: "recetas/invitados/c/x.pdf" }, glasses_prescription_upload: null });
 });
 
 test("un enlace de pedido inválido muestra que no se encontró", async ({ page }) => {
