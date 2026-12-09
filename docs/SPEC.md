@@ -28,7 +28,7 @@ Cada pieza tiene una sola responsabilidad; la lógica de negocio vive solo en el
 | Base de datos | PostgreSQL de Supabase | Catálogo, inventario, pedidos, recetas |
 | Autenticación | Supabase Auth (JWT con JWKS) | Registro, login, Google, recuperación de contraseña |
 | Archivos | Cloudflare R2 (API S3) | Fotos de producto y archivos de recetas |
-| Pagos | Mercado Pago (SDK oficial github.com/mercadopago/sdk-go) | Cobro con tarjeta, OXXO, SPEI; webhooks |
+| Pagos | Mercado Pago (SDK oficial github.com/mercadopago/sdk-go) | Cobro con tarjeta, saldo y crédito de Mercado Pago (sin OXXO ni SPEI por ahora); webhooks |
 | Correos | Resend + React Email | Confirmación, envío, "se te acaban tus lentes" |
 | Errores | Sentry (Go y Next.js) | Excepciones y trazas |
 | Analítica | PostHog | Embudo de compra, eventos, grabaciones de sesión |

@@ -542,7 +542,7 @@
     "promises": {
       "prescription": "Receta revisada antes del envío",
       "reorder": "Reposición en un clic",
-      "payment": "Pago seguro: tarjeta, OXXO o SPEI"
+      "payment": "Pago seguro con tarjeta o Mercado Pago"
     },
     "hero": {
       "lenses": {
@@ -808,7 +808,7 @@
     "failed": "Tu pago no se completó",
     "confirming": "Confirmando tu pago…",
     "order": "Pedido",
-    "delayNote": "Esto puede tardar unos segundos. Si pagaste en OXXO o SPEI, se confirma cuando recibamos el pago.",
+    "delayNote": "Esto puede tardar unos segundos. Si Mercado Pago revisa tu pago, puede tardar más.",
     "keepShopping": "Seguir comprando",
     "backToCart": "Volver al carrito",
     "unitPrice": "{{quantity}} × {{price}}",
