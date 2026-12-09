@@ -48,7 +48,7 @@ test.describe("Recompra desde un pedido", () => {
     await page.goto(`/recompra/${ORDER_MISSING}`);
     await expect(page.getByText("No encontramos este pedido.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Ver catálogo" })).toHaveAttribute("href", "/lentes");
-    await expect(page.getByRole("button", { name: "Agregar al carrito" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Volver a pedir" })).toHaveCount(0);
 
     // Reorder con 500 (POST siempre interceptado)
     let reorderLlamadas = 0;
@@ -66,10 +66,11 @@ test.describe("Recompra desde un pedido", () => {
     });
 
     await page.goto(`/recompra/${ORDER_ID}`);
-    const boton = page.getByRole("button", { name: "Agregar al carrito" });
+    const boton = page.getByRole("button", { name: "Volver a pedir" });
     await boton.click();
 
-    await expect(page.getByText("No pudimos preparar tu carrito. Intenta de nuevo.")).toBeVisible();
+    // Se muestra el `detail` de la API
+    await expect(page.getByText("Error simulado")).toBeVisible();
     await expect(boton).toBeEnabled();
     await expect(page).toHaveURL(new RegExp(`/recompra/${ORDER_ID}$`));
     expect(reorderLlamadas).toBe(1);

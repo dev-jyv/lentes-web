@@ -106,6 +106,6 @@ test.describe("Resultado de pago y pedido", () => {
     await expect(breakdown.getByText("Total", { exact: true })).toBeVisible();
 
     // Pedido pagado con sesion: ofrece recompra (hay lentes)
-    await expect(page.getByRole("link", { name: "Volver a pedir" })).toHaveAttribute("href", `/recompra/${ORDER_ID}`);
+    await expect(page.getByRole("button", { name: "Volver a pedir" })).toBeEnabled();
   });
 });

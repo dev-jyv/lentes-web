@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/cuenta/order-status-badge";
+import { ReorderButton, useReorderLocked } from "@/components/tienda/reorder-action";
 import { listMyOrders } from "@/lib/api/generated/api";
 import type { OrderStatus, OrderSummary } from "@/lib/api/generated/model";
 import { formatMxn } from "@/lib/format";
@@ -55,7 +56,7 @@ function OrderCard({ o }: { o: OrderSummary }) {
       <div className="flex flex-wrap gap-2 px-5 pb-4">
         <Link href={`/cuenta/pedidos/${o.id}`} className={buttonVariants({ size: "lg", className: "h-11 px-4" })}>{t("orders.viewDetail")}</Link>
         {canReorder(o.status) && o.reorderable && (
-          <Link href={`/recompra/${o.id}`} className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 px-4" })}>{t("orders.reorder")}</Link>
+          <ReorderButton orderId={o.id} className="h-11 px-4" />
         )}
       </div>
     </li>
@@ -66,6 +67,9 @@ export function OrderHistory() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  // Mientras una recompra corre, cambiar de filtro desmontaría su tarjeta y perdería la navegación. Los avisos
+  // (resultado parcial, error) sí sobreviven al cambio de filtro: viven fuera de la tarjeta.
+  const reordering = useReorderLocked();
   const current: Filter = (params.get("estado") as Filter) in filters ? (params.get("estado") as Filter) : "todos";
   const { data, isLoading, isError, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey: ["my-orders"],
@@ -108,10 +112,10 @@ export function OrderHistory() {
       <div role="group" aria-label={t("orders.filterLabel")} className="flex flex-wrap gap-2">
         {(Object.keys(filters) as Filter[]).map((f) => (
           <button
-            key={f} type="button" aria-pressed={current === f}
+            key={f} type="button" aria-pressed={current === f} disabled={reordering}
             onClick={() => router.replace(f === "todos" ? pathname : `${pathname}?estado=${f}`, { scroll: false })}
             className={cn(
-              "min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+              "min-h-10 rounded-full border px-4 text-sm font-medium transition-colors disabled:opacity-50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
               current === f ? "border-blue bg-blue text-white" : "hover:bg-accent",
             )}
           >

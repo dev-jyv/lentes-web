@@ -6,9 +6,10 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/cuenta/order-status-badge";
+import { ReorderButton } from "@/components/tienda/reorder-action";
 import { useGetOrder } from "@/lib/api/generated/api";
 import type { Order, OrderItem, OrderPrescription, OrderPrescriptionEye } from "@/lib/api/generated/model";
 import { formatMxn, productHref } from "@/lib/format";
@@ -277,7 +278,7 @@ export function OrderView({ order, back, guest = false, aside }: { order: Order;
           )}
           {aside}
           {!guest && canReorder(order.status) && order.items.some((i) => i.category !== "frame") && (
-            <Link href={`/recompra/${order.id}`} className={buttonVariants({ size: "lg", className: "h-11 w-full" })}>{t("orders.reorder")}</Link>
+            <div className="flex flex-col gap-3"><ReorderButton orderId={order.id} variant="default" className="h-11 w-full" /></div>
           )}
         </div>
       </div>
