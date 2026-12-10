@@ -72,12 +72,19 @@ test.describe("Resultado de pago y pedido", () => {
       await expect(main.getByText("Esto puede tardar unos minutos", { exact: false })).toBeVisible();
       await expect(main.getByRole("button", { name: "Volver al carrito" })).toHaveAttribute("href", "/carrito");
 
-      // 4. Estado fallido (cancelado): mensaje de pago no completado y enlace al carrito.
+      // 4. Pedido cancelado: el admin solo cancela pedidos pagados, así que no dice que el pago no se completó.
       await page.unroute(`**/orders/${ORDER_ID}*`);
       await mockOrder(page, { status: "cancelled" });
       await page.goto(`/checkout/resultado?external_reference=${ORDER_ID}`);
-      await expect(main.getByRole("heading", { level: 1, name: "Tu pago no se completó" })).toBeVisible();
+      await expect(main.getByRole("heading", { level: 1, name: "Este pedido se canceló" })).toBeVisible();
       await expect(main.getByRole("button", { name: "Volver al carrito" })).toHaveAttribute("href", "/carrito");
+
+      // 4b. Pedido vencido: puede recibir un pago tardío, así que no dice que el pago no se completó.
+      await page.unroute(`**/orders/${ORDER_ID}*`);
+      await mockOrder(page, { status: "expired" });
+      await page.goto(`/checkout/resultado?external_reference=${ORDER_ID}`);
+      await expect(main.getByRole("heading", { level: 1, name: "El tiempo para pagar este pedido terminó" })).toBeVisible();
+      await expect(main.getByText("no se complet", { exact: false })).toHaveCount(0);
 
       // 5. Pedido inexistente: mensaje de no encontrado, sin crash.
       await page.unroute(`**/orders/${ORDER_ID}*`);
