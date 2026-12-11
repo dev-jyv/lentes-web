@@ -542,7 +542,7 @@
     "promises": {
       "prescription": "Receta revisada antes del envío",
       "reorder": "Reposición en un clic",
-      "payment": "Pago seguro: tarjeta, OXXO o SPEI"
+      "payment": "Pago seguro con Mercado Pago"
     },
     "hero": {
       "lenses": {
@@ -636,7 +636,7 @@
       "pending_payment": "Este pedido espera su pago. Si ya pagaste, puede tardar unos minutos en reflejarse.",
       "cancelled": "Este pedido se canceló.",
       "refunded": "Este pedido se reembolsó.",
-      "expired": "El tiempo para pagar este pedido terminó y no se cobró."
+      "expired": "El tiempo para pagar este pedido terminó."
     },
     "items": "Artículos",
     "lensesGroup": "Lentes de contacto",
@@ -805,10 +805,12 @@
     "checking": "Consultando tu pedido…",
     "notFound": "No encontramos este pedido.",
     "thanks": "¡Gracias por tu compra!",
-    "failed": "Tu pago no se completó",
+    "cancelled": "Este pedido se canceló",
+    "expired": "El tiempo para pagar este pedido terminó",
+    "refunded": "Este pedido se reembolsó",
     "confirming": "Confirmando tu pago…",
     "order": "Pedido",
-    "delayNote": "Esto puede tardar unos segundos. Si pagaste en OXXO o SPEI, se confirma cuando recibamos el pago.",
+    "delayNote": "Esto puede tardar unos minutos en reflejarse.",
     "keepShopping": "Seguir comprando",
     "backToCart": "Volver al carrito",
     "unitPrice": "{{quantity}} × {{price}}",
