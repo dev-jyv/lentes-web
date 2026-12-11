@@ -13,7 +13,7 @@ const RUTAS = [
   { ruta: "/privacidad", borrador: true },
 ];
 
-const PROMESAS = /env[ií]o gratis|tienda f[ií]sica|prueba en casa|entrega en 2 d[ií]as|seguro m[eé]dico|suscripci[oó]n|entrega express/i;
+const PROMESAS = /env[ií]o gratis|tienda f[ií]sica|prueba en casa|entrega en 2 d[ií]as|seguro m[eé]dico|suscripci[oó]n|entrega express|\boxxo\b|\bspei\b/i;
 
 const viewports = [
   { nombre: "escritorio", size: { width: 1440, height: 900 }, desktop: true },
