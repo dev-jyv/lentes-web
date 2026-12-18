@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,15 +15,18 @@ import {
 import type { GuestPrescriptionInput, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { ALLOWED_TYPES, MAX_FILE_BYTES, type AllowedType } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
+import { revealFirstInvalid } from "@/lib/form";
 
 // La esfera es opcional por sí sola (SPEC 29): se exige la de cada ojo cuando no hay foto o cuando son micas.
-const power = z.string().trim().refine(
-  (v) => v === "" || (!Number.isNaN(Number(v)) && Number(v) >= -20 && Number(v) <= 20 && (Number(v) * 4) % 1 === 0),
-  t("validation.powerStep"),
-);
-const optPower = z.string().trim().refine(
-  (v) => v === "" || (!Number.isNaN(Number(v)) && (Number(v) * 4) % 1 === 0), t("validation.quarterSteps"),
-);
+// Un mensaje por causa: "-45" está fuera de rango aunque vaya en pasos de 0.25, y "abc" ni siquiera es número.
+const isNum = (v: string) => v !== "" && !Number.isNaN(Number(v));
+const power = z.string().trim()
+  .refine((v) => v === "" || isNum(v), t("validation.number"))
+  .refine((v) => !isNum(v) || (Number(v) >= -20 && Number(v) <= 20), t("validation.powerRange"))
+  .refine((v) => !isNum(v) || (Number(v) * 4) % 1 === 0, t("validation.quarterSteps"));
+const optPower = z.string().trim()
+  .refine((v) => v === "" || isNum(v), t("validation.number"))
+  .refine((v) => !isNum(v) || (Number(v) * 4) % 1 === 0, t("validation.quarterSteps"));
 const optAxis = z.string().trim().refine(
   (v) => v === "" || (/^\d+$/.test(v) && Number(v) <= 180), t("validation.axisRange"),
 );
@@ -77,10 +80,11 @@ function Input2({
       <Label htmlFor={id} className="text-xs">{label}</Label>
       <div className="flex items-center gap-2">
         <Input id={id} type={type} placeholder={placeholder} aria-invalid={!!errors[name]}
-          aria-describedby={help ? `${id}-help` : undefined} {...register(name)} />
+          aria-describedby={[help && `${id}-help`, errors[name] && `${id}-error`].filter(Boolean).join(" ") || undefined}
+          {...register(name)} />
         {help && <InfoTip id={`${id}-help`} label={t("rx.help.what", { field: label })} text={help} />}
       </div>
-      {errors[name] && <p className="text-xs text-destructive">{errors[name]?.message}</p>}
+      {errors[name] && <p id={`${id}-error`} className="text-xs text-destructive">{errors[name]?.message}</p>}
     </div>
   );
 }
@@ -203,6 +207,11 @@ export function PrescriptionForm({
     setFile(null);
     setDone(true);
     onCreated?.(res.data.id);
+  }, (_, e) => {
+    // Con campos inválidos, el aviso general de un envío anterior ya no aplica: cada campo dice qué corregir.
+    setError(null);
+    setDone(false);
+    revealFirstInvalid(e?.target);
   });
 
   const e = errors as Record<string, { message?: string } | undefined>;
@@ -219,8 +228,16 @@ export function PrescriptionForm({
       )}
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-file`}>{t("rx.form.file")}</Label>
-        <Input id={`${idPrefix}-file`} type="file" accept={ALLOWED_TYPES.join(",")} aria-describedby={`${idPrefix}-file-help`}
-          onChange={(ev) => pick(ev.target.files?.[0] ?? null)} />
+        {/* El botón nativo de archivo sale en el idioma del navegador ("Choose File"): el input queda accesible pero oculto,
+            y una etiqueta con aspecto de botón lo abre en español. */}
+        <div className="flex flex-wrap items-center gap-3 rounded-lg has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50">
+          <input id={`${idPrefix}-file`} type="file" className="sr-only" accept={ALLOWED_TYPES.join(",")}
+            aria-describedby={`${idPrefix}-file-name ${idPrefix}-file-help`} onChange={(ev) => pick(ev.target.files?.[0] ?? null)} />
+          <label htmlFor={`${idPrefix}-file`} className={buttonVariants({ variant: "outline", size: "lg", className: "cursor-pointer px-4" })}>
+            {t("rx.form.chooseFile")}
+          </label>
+          <span id={`${idPrefix}-file-name`} className="min-w-0 truncate text-sm text-muted-foreground">{file?.name ?? t("rx.form.noFile")}</span>
+        </div>
         <p id={`${idPrefix}-file-help`} className="text-xs text-muted-foreground">{t("rx.form.fileHelp")}</p>
         {fileError && <p role="alert" className="text-xs text-destructive">{fileError}</p>}
       </div>
@@ -230,7 +247,7 @@ export function PrescriptionForm({
             {eye === "od" ? t("rx.form.rightEye") : t("rx.form.leftEye")}
           </legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Input2 idPrefix={idPrefix} label={t("rx.form.sphere")} help={t("rx.help.sphere")} name={`${eye}_sphere`} errors={e} register={register} placeholder="-2.50" />
+            <Input2 idPrefix={idPrefix} label={t("rx.form.sphere")} help={t("rx.help.sphere")} name={`${eye}_sphere`} errors={e} register={register} placeholder={t("rx.form.spherePlaceholder")} />
             <Input2 idPrefix={idPrefix} label={t("rx.form.cylinder")} help={t("rx.help.cylinder")} name={`${eye}_cylinder`} errors={e} register={register} />
             <Input2 idPrefix={idPrefix} label={t("rx.form.axis")} help={t("rx.help.axis")} name={`${eye}_axis`} errors={e} register={register} />
             <Input2 idPrefix={idPrefix} label={t("rx.form.addition")} help={t("rx.help.addition")} name={`${eye}_addition`} errors={e} register={register} />
@@ -240,7 +257,7 @@ export function PrescriptionForm({
       {kind === "glasses" && (
         <div className="max-w-xs">
           <Input2 idPrefix={idPrefix} label={requireGraduation ? t("rx.form.pdRequired") : t("rx.form.pd")} name="pd_mm"
-            placeholder="63.5" errors={e} register={register} />
+            placeholder={t("rx.form.pdPlaceholder")} errors={e} register={register} />
           <p className="mt-1 text-xs text-muted-foreground">{requireGraduation ? t("rx.form.pdRequiredHint") : t("rx.form.pdHint")}</p>
         </div>
       )}

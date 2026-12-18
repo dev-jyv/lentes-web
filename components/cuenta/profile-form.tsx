@@ -16,11 +16,12 @@ import { getGetMeQueryKey, updateMe, useGetMe } from "@/lib/api/generated/api";
 import type { Customer } from "@/lib/api/generated/model";
 import { LEGAL_REVIEWED } from "@/lib/legal";
 import { t } from "@/lib/i18n";
+import { normalizePhone } from "@/lib/phone";
 import { rich } from "@/lib/rich";
 
 const schema = z.object({
   full_name: z.string().trim().min(2, t("account.profile.nameLength")).max(120, t("account.profile.nameLength")),
-  phone: z.string().transform((v) => v.replace(/[\s-]/g, ""))
+  phone: z.string().transform(normalizePhone)
     .refine((v) => v === "" || /^\d{10}$/.test(v), t("validation.tenDigits")),
   marketing_opt_in: z.boolean(),
 });

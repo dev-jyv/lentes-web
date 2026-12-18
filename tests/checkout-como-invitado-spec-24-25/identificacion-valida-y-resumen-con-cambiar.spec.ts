@@ -29,7 +29,8 @@ test.describe("Checkout como invitado (SPEC-24/25)", () => {
     await expect(nombre).toHaveAttribute("autocomplete", "given-name");
     await expect(apellidos).toHaveAttribute("autocomplete", "family-name");
     await expect(telefono).toHaveAttribute("autocomplete", "tel-national");
-    await expect(telefono).toHaveAttribute("inputmode", "numeric");
+    // "tel" y no "numeric": el teclado del celular ofrece "+" para la lada +52, que el formulario acepta.
+    await expect(telefono).toHaveAttribute("inputmode", "tel");
 
     await email.fill("invitada@example.test");
     await nombre.fill("Ana");
