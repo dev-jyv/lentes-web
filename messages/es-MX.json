@@ -804,6 +804,7 @@
   "orderStatus": {
     "checking": "Consultando tu pedido…",
     "notFound": "No encontramos este pedido.",
+    "unavailable": "No pudimos consultar tu pedido. Lo seguimos intentando.",
     "thanks": "¡Gracias por tu compra!",
     "cancelled": "Este pedido se canceló",
     "expired": "El tiempo para pagar este pedido terminó",
@@ -811,8 +812,10 @@
     "confirming": "Confirmando tu pago…",
     "order": "Pedido",
     "delayNote": "Esto puede tardar unos minutos en reflejarse.",
+    "noRepayNote": "Si ya pagaste, no vuelvas a pagar: revisa antes el estado de este pedido.",
     "keepShopping": "Seguir comprando",
     "backToCart": "Volver al carrito",
+    "viewOrder": "Ver el pedido",
     "unitPrice": "{{quantity}} × {{price}}",
     "treatmentPrice": "{{name}} ({{price}})"
   },
