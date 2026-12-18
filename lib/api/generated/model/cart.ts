@@ -16,6 +16,12 @@ export interface Cart {
   items: CartItem[];
   /** Centavos MXN */
   subtotal_cents: number;
+  /**
+     * Envío vigente en centavos MXN, con la misma regla del checkout (tarifa plana; 0 si el subtotal alcanza el
+     * umbral de envío gratis o la tarifa es 0). `0` con el carrito vacío. El checkout lo recalcula con los precios del
+     * momento de pagar.
+     */
+  shipping_cents: number;
   /** Total de cajas */
   item_count: number;
   /**

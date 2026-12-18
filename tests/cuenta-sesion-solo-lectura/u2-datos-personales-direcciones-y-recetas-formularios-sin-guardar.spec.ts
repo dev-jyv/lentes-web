@@ -152,7 +152,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
     await esferaOd.fill("-2.30");
     await formulario.getByLabel("Nombre del optometrista (opcional)").fill("A");
     await enviar.click();
-    await expect.soft(formulario.getByText("Número en pasos de 0.25").first()).toBeVisible();
+    await expect.soft(formulario.getByText("Pasos de 0.25").first()).toBeVisible();
     await expect.soft(esferaOd).toHaveAttribute("aria-invalid", "true");
     await expect.soft(formulario.getByText("Mínimo 2 caracteres")).toBeVisible();
     await expect.soft(formulario.getByLabel("Nombre del optometrista (opcional)")).toHaveAttribute("aria-invalid", "true");

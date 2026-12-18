@@ -38,25 +38,47 @@ function describe(i: CartItem) {
   ].filter(Boolean).join(" · ");
 }
 
+// "Solo armazón" no lleva micas. Solo `vision_type` lo distingue con certeza ("Sin graduación" sin tratamiento también es un
+// paquete sin receta y sin costo). Una API anterior no lo manda: entonces no se adivina y el texto sigue como antes.
+const visionKnown = (i: CartItem) => i.lens_package?.vision_type != null;
+export const isFrameOnly = (i: CartItem) => i.lens_package?.vision_type === "frame_only";
+// Alguna línea del carrito lleva micas que se fabrican a medida (sin `vision_type`, se asume que sí).
+export const hasMicas = (items: CartItem[]) => items.some((i) => i.category === "frame" && i.lens_package && !isFrameOnly(i));
+
+function framePrices(item: CartItem) {
+  const { frame_price_cents: frame, package_price_cents: lenses, treatment_price_cents: treatment } = item;
+  if (frame == null || lenses == null) return null;
+  if (isFrameOnly(item)) return t("cart.frameOnlyPrice", { frame: formatMxn(frame) });
+  // Micas sin costo propio (p. ej. "Sin graduación"): se dicen incluidas, igual que en la ficha, y no "micas $0.00".
+  const micas = lenses > 0 || !visionKnown(item) ? t("cart.lensesPrice", { lenses: formatMxn(lenses) }) : t("cart.lensesIncluded");
+  return item.lens_treatment && treatment != null
+    ? t("cart.framePlusLensesAndTreatment", { frame: formatMxn(frame), lenses: micas, treatment: item.lens_treatment.name, price: formatMxn(treatment) })
+    : t("cart.framePlusLenses", { frame: formatMxn(frame), lenses: micas });
+}
+
 // Color, necesidad visual y tratamiento de una línea de armazón, con su desglose de precios vigente.
 // También la usa el resumen del checkout.
 export function FrameDetails({ item }: { item: CartItem }) {
   const catalog = useCatalog();
   const color = item.color ? catalog.label("frame_color", item.color) : null;
   const parts = [color, item.lens_package?.name, item.lens_treatment?.name].filter(Boolean);
-  const { frame_price_cents: frame, package_price_cents: lenses, treatment_price_cents: treatment } = item;
+  const prices = framePrices(item);
   return (
     <>
       <p className="text-sm">{parts.join(" · ")}</p>
-      {frame != null && lenses != null && (
-        <p className="text-xs text-muted-foreground">
-          {item.lens_treatment && treatment != null
-            ? t("cart.framePlusLensesAndTreatment", {
-              frame: formatMxn(frame), lenses: formatMxn(lenses), treatment: item.lens_treatment.name, price: formatMxn(treatment),
-            })
-            : t("cart.framePlusLenses", { frame: formatMxn(frame), lenses: formatMxn(lenses) })}
-        </p>
-      )}
+      {prices && <p className="text-xs text-muted-foreground">{prices}</p>}
+    </>
+  );
+}
+
+// Ojo y graduación de una línea de lentes de contacto. También la usa el resumen del checkout, donde dos líneas del
+// mismo producto solo se distinguen por esto.
+export function LensDetails({ item }: { item: CartItem }) {
+  return (
+    <>
+      <p className="text-sm">{eyeLabel[item.eye]}</p>
+      <p className="optic text-xs text-muted-foreground">{describe(item)}</p>
+      {item.on_demand && <p className="text-xs text-muted-foreground">{t("cart.onDemand")}</p>}
     </>
   );
 }
@@ -122,11 +144,7 @@ function CartLine({ item: i, pending, busy, onQuantity, onRemove }: {
         {i.category === "frame" ? (
           <FrameLine item={i} />
         ) : (
-          <>
-            <p className="text-sm">{eyeLabel[i.eye]}</p>
-            <p className="optic text-xs text-muted-foreground">{describe(i)}</p>
-            {i.on_demand && <p className="text-xs text-muted-foreground">{t("cart.onDemand")}</p>}
-          </>
+          <LensDetails item={i} />
         )}
         {!i.purchasable && <p role="alert" className="text-xs text-destructive">{unavailableText(i)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-2">
