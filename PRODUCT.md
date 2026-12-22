@@ -33,7 +33,7 @@ Abierto: el repositorio no contiene datos que sostengan una comparación de prec
 - En lentes de contacto, el cliente elige la graduación por ojo entre los valores que existen para ese modelo.
 - Las micas se fabrican a medida. Si la receta no se aprueba, el pedido no se fabrica y se reembolsa. Las micas graduadas no tienen devolución, salvo defecto de fabricación o error de la tienda.
 - La recompra parte de un pedido anterior; precios y existencia se confirman al agregar al carrito.
-- El pago se hace con Mercado Pago, que incluye tarjeta, OXXO y SPEI.
+- El pago se hace con Mercado Pago: tarjeta, saldo de Mercado Pago y crédito. OXXO y SPEI no se ofrecen por ahora, así que ningún texto para el cliente los menciona. Mercado Pago confirma el pago por webhook y un pago puede llegar después de vencido el apartado, así que ningún texto promete confirmación inmediata ni dice que no se cobró.
 
 ## Capabilities and Constraints
 

@@ -130,7 +130,7 @@ GuestCheckoutResult:
 - El carrito cambia entre que se abre el checkout y se paga: aplica la misma regla de hoy (se cobran los precios de la base al apartar).
 - El invitado vuelve de Mercado Pago sin pagar y reintenta: el pedido pendiente anterior se vence y se crea otro.
 - `X-Cart-Token` ausente o de un carrito ya convertido en pedido pagado: `409` carrito vacío.
-- Un pago aprobado tarde (OXXO/SPEI) en un pedido de invitado: mismo manejo que hoy para clientes.
+- Un pago aprobado tarde (webhook después de vencido el apartado) en un pedido de invitado: mismo manejo que hoy para clientes.
 - La receta subida no se registra (el invitado abandona): el archivo queda huérfano en R2. La limpieza de huérfanos ya existente debe cubrir también la ruta de invitados.
 
 ## Acceptance criteria
