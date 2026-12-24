@@ -29,7 +29,8 @@ if (env.posthogKey) {
     // PostHog guarda la URL de llegada en su cookie y la manda a /flags sin pasar por before_send:
     // los parámetros personales se enmascaran desde la propia librería.
     mask_personal_data_properties: true,
-    custom_personal_data_properties: PERSONAL_PARAMS,
+    // `next` completo: puede llevar dentro una URL privada codificada, y la librería solo compara nombres exactos.
+    custom_personal_data_properties: [...PERSONAL_PARAMS, "next"],
     // El token del pedido de invitado (?t=) va en la URL de la página y del referrer: se filtra de todo evento.
     before_send: (event) => (event ? redactDeep(event) : event),
   });

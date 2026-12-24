@@ -14,12 +14,13 @@ export const PERSONAL_PARAMS = [
   ...EYE_PARAMS, ...["od", "os"].flatMap((eye) => EYE_PARAMS.map((p) => `${eye}_${p}`)),
   "base_curve", "diameter", "pd_mm", "doctor_name", "doctor_license", "issued_at", "expires_at", "number",
 ];
+// `%26` solo termina el valor si el `=` también va codificado: tras un `=` normal es un "&" escrito dentro del valor.
 const SENSITIVE_PARAMS = new RegExp(
-  `(^|[?&]|%3F|%26)(${PERSONAL_PARAMS.join("|")}|x-amz-[a-z-]+)(=|%3D)(?:(?!%26)[^&#\\s"'<>])*`, "gi",
+  `(^|[?&]|%3F|%26)(${PERSONAL_PARAMS.join("|")}|x-amz-[a-z-]+)(?:(=)[^&#\\s"'<>]*|(%3D)(?:(?!%26)[^&#\\s"'<>])*)`, "gi",
 );
 
 export function redactUrl(value: string): string {
-  return value.replace(SENSITIVE_PARAMS, "$1$2$3[filtrado]");
+  return value.replace(SENSITIVE_PARAMS, "$1$2$3$4[filtrado]");
 }
 
 // Recorre el evento (objetos y arreglos simples) y filtra el token en cada texto. Muta y devuelve el mismo valor.
