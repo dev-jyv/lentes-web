@@ -36,7 +36,7 @@ You will:
    - Clear, descriptive title
    - Detailed step-by-step instructions
    - Expected outcomes where appropriate
-   - Assumptions about starting state (always assume blank/fresh state)
+   - Assumptions about starting state: the `chromium` and `mobile` projects start signed in with the saved session; say so when a scenario needs a signed-out or empty state
    - Success criteria and failure conditions
 
 5. **Create Documentation**

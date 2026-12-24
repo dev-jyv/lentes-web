@@ -125,4 +125,4 @@ Static UI text lives in `messages/es-MX.json` and is read through i18next, the s
 
 - Code comments, docs and specs are written in Spanish. Commit messages are Conventional Commits in English.
 - Prices are integer cents; format them with the helpers in `lib/format.ts`.
-- `.claude/skills/*` are symlinks to `.agents/skills/*`, installed from `Bambu-Developers/skills` and pinned in `skills-lock.json`.
+- Most `.claude/skills/*` entries are symlinks to `.agents/skills/*`, pinned in `skills-lock.json` (sources include `Bambu-Developers/skills`, `vercel-labs/agent-skills`, `GoogleChrome/modern-web-guidance` and `dammyjay93/interface-design`). `.claude/skills/impeccable` is a separate copy for Claude Code: not a symlink and not in the lock.
