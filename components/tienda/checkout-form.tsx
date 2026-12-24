@@ -16,11 +16,13 @@ import {
 } from "@/lib/api/generated/api";
 import type { Address, Cart, CartItem, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
+import { confirmCart } from "@/lib/confirm-cart";
 import { formatLeadTime, formatMxn, productHref } from "@/lib/format";
 import { imageSrc } from "@/lib/images";
 import { hasRxValues, isUsable, rxName, rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/rich";
+import { usePayAttempt } from "@/lib/use-pay-attempt";
 
 export type StepKey = "contact" | "address" | "prescription" | "payment";
 export type StepState = "done" | "current" | "pending";
@@ -70,7 +72,9 @@ function ChoiceCard({ name, checked, onChange, children }: { name: string; check
   );
 }
 
-export function Stepper({ steps, states, onOpen }: { steps: { key: StepKey; label: string }[]; states: Record<StepKey, StepState>; onOpen: (k: StepKey) => void }) {
+export function Stepper({ steps, states, locked = false, onOpen }: {
+  steps: { key: StepKey; label: string }[]; states: Record<StepKey, StepState>; locked?: boolean; onOpen: (k: StepKey) => void;
+}) {
   return (
     <ol aria-label={t("checkout.stepsLabel")} className="mb-8 flex items-center gap-2 text-sm sm:gap-3">
       {steps.map((s, i) => {
@@ -89,7 +93,7 @@ export function Stepper({ steps, states, onOpen }: { steps: { key: StepKey; labe
         return (
           <li key={s.key} className="flex flex-1 items-center gap-2 last:flex-none sm:gap-3" aria-current={state === "current" ? "step" : undefined}>
             {state === "done" ? (
-              <button type="button" onClick={() => onOpen(s.key)} className="flex items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <button type="button" aria-disabled={locked || undefined} onClick={() => onOpen(s.key)} className="flex items-center gap-2 rounded-full outline-none aria-disabled:cursor-not-allowed focus-visible:ring-3 focus-visible:ring-ring/50">
                 {dot}{label}<span className="sr-only">{t("checkout.stepDone", { step: s.label })}</span>
               </button>
             ) : (
@@ -237,6 +241,16 @@ export function CheckoutSkeleton() {
   );
 }
 
+// El paso de Pago se cerró con el botón que tenía el foco: el aviso lo recibe y queda a la vista.
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+export function CartNotice({ text }: { text: string }) {
+  return (
+    <p ref={focusOnMount} tabIndex={-1} role="alert" className="mb-6 scroll-mt-40 rounded-lg bg-destructive/10 p-3 text-sm text-destructive outline-none">
+      {text}
+    </p>
+  );
+}
+
 export function EmptyCheckout() {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-2xl border bg-card px-6 py-12 text-center">
@@ -264,7 +278,10 @@ export function CheckoutForm() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rxError, setRxError] = useState<string | null>(null);
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
   const [openStep, setOpenStep] = useState<StepKey | null>(null);
+
+  const beginAttempt = usePayAttempt(() => setPaying(false));
 
   const cartReady = cartQuery.data?.status === 200 && cartQuery.data.data.items.length > 0;
   useEffect(() => {
@@ -325,6 +342,9 @@ export function CheckoutForm() {
   ])) as Record<StepKey, StepState>;
   // El foco sigue al paso que se abre con "Continuar" o "Cambiar", una vez pintado.
   const go = (k: StepKey) => {
+    // Mientras se confirma el carrito y se crea el pedido no se cambia la dirección ni la receta que ya se enviaron.
+    if (paying) return;
+    setCartNotice(null);
     setOpenStep(k);
     requestAnimationFrame(() => document.getElementById(`step-${k}-header`)?.focus());
   };
@@ -345,6 +365,14 @@ export function CheckoutForm() {
     if (!addressId || rxMissing || paying) return;
     setPaying(true);
     setError(null);
+    setCartNotice(null);
+    const isCurrent = beginAttempt();
+    const confirmed = await confirmCart(queryClient, cart);
+    if (!isCurrent()) return;
+    if (confirmed !== "same") {
+      setPaying(false);
+      return setCartNotice(t(confirmed === "changed" ? "checkout.errors.cartChanged" : "checkout.errors.cartUnconfirmed"));
+    }
     const res = await createCheckout({ address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null });
     if (res.status !== 201) {
       setPaying(false);
@@ -368,13 +396,19 @@ export function CheckoutForm() {
     title: k === "address" ? t("checkout.address.title") : k === "prescription" ? rxTitle : t("checkout.payment.title"),
     state: states[k],
     open: current === k,
-    openable: openable(k),
+    openable: openable(k) && !paying,
     onOpen: () => go(k),
   });
 
   return (
     <div className="ph-no-capture">
-      <Stepper steps={steps} states={states} onOpen={go} />
+      <Stepper steps={steps} states={states} locked={paying} onOpen={go} />
+      {/* El carrito nuevo puede reabrir un paso anterior y cerrar Pago: el aviso se ve igual. */}
+      {cartNotice && current !== "payment" && <CartNotice text={cartNotice} />}
+      {isCartOutdated(cartQuery) && (
+        <CartLoadError outdated onRetry={() => { setCartNotice(null); void cartQuery.refetch(); }} retrying={cartQuery.isFetching}
+          className="mb-6 rounded-2xl border bg-card p-5 text-sm" />
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:gap-8">
         <details className="group rounded-2xl border bg-card lg:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 [&::-webkit-details-marker]:hidden">
@@ -471,7 +505,7 @@ export function CheckoutForm() {
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t("checkout.payment.note")}
             </p>
-            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+            {(cartNotice ?? error) && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{cartNotice ?? error}</p>}
             <Button size="lg" className="h-12 w-full text-base" aria-busy={paying || undefined}
               disabled={!addressId || rxMissing || paying} onClick={pay}>
               {paying ? t("checkout.redirecting") : t("checkout.pay")}

@@ -294,6 +294,8 @@
       "notFound": "No encontramos la dirección o la receta. Revísalas e intenta de nuevo.",
       "paymentsDown": "Los pagos no están disponibles por ahora. Intenta más tarde.",
       "generic": "No pudimos iniciar el pago. Intenta de nuevo.",
+      "cartChanged": "Tu carrito cambió. Revisa el resumen y vuelve a pagar.",
+      "cartUnconfirmed": "No pudimos confirmar tu carrito y no iniciamos el pago. Intenta de nuevo.",
       "micas": "Tus micas requieren la graduación de cada ojo y la distancia pupilar."
     },
     "rx": {

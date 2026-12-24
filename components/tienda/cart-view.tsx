@@ -194,12 +194,16 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isFetching, isError, isPaused, isStale, failureCount, refetch } = useGetCart();
   // 200 trae el carrito actualizado; ante 409 (sin existencias) u otro error se vuelve a consultar.
-  const onSuccess = (res: { status: number }) =>
-    res.status === 200
-      ? queryClient.setQueryData(getGetCartQueryKey(), res)
-      : queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
-  const update = useUpdateCartItem({ mutation: { onSuccess } });
-  const remove = useDeleteCartItem({ mutation: { onSuccess } });
+  // No se espera esa consulta: sin conexión queda en pausa y dejaría el carrito bloqueado.
+  const onSuccess = (res: { status: number }) => {
+    if (res.status === 200) queryClient.setQueryData(getGetCartQueryKey(), res);
+    else void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+  };
+  // Una relectura que salió antes de este cambio traería de vuelta el carrito anterior.
+  const onMutate = () => queryClient.cancelQueries({ queryKey: getGetCartQueryKey() });
+  // Sin conexión falla al momento y avisa; por omisión React Query pausa la petición y la enviaría sola al volver la red.
+  const update = useUpdateCartItem({ mutation: { onMutate, onSuccess, networkMode: "always" } });
+  const remove = useDeleteCartItem({ mutation: { onMutate, onSuccess, networkMode: "always" } });
   // El ref corta los clics repetidos antes de que React vuelva a pintar; el estado dice qué renglón
   // muestra el loader. Mientras hay una operación en curso, todo el carrito queda bloqueado.
   const inFlight = useRef(false);
