@@ -29,7 +29,7 @@ export type StepState = "done" | "current" | "pending";
 
 // La API manda `detail` en español y apto para el cliente en 409 (existencias, receta, carrito vacío) y en 422 (micas
 // sin graduación o sin distancia pupilar, SPEC 29).
-export function checkoutMessage(status: number, detail?: string) {
+export function checkoutMessage(status?: number, detail?: string) {
   switch (status) {
     case 409:
       return detail ?? t("checkout.errors.unavailable");
@@ -373,12 +373,15 @@ export function CheckoutForm() {
       setPaying(false);
       return setCartNotice(t(confirmed === "changed" ? "checkout.errors.cartChanged" : "checkout.errors.cartUnconfirmed"));
     }
-    const res = await createCheckout({ address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null });
-    if (res.status !== 201) {
+    // El mutator lanza si falla la red: sin el catch el botón se quedaría en "Redirigiendo…" sin aviso.
+    const res = await createCheckout({
+      address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null,
+    }).catch(() => null);
+    if (res?.status !== 201) {
       setPaying(false);
-      const text = checkoutMessage(res.status, (res.data as { detail?: string } | undefined)?.detail);
+      const text = checkoutMessage(res?.status, (res?.data as { detail?: string } | undefined)?.detail);
       // Micas sin graduación o sin DP (422): se corrige en el paso de receta.
-      if (res.status === 422 && needsGlassesRx) {
+      if (res?.status === 422 && needsGlassesRx) {
         setPickedGlassesRx(null);
         setRxError(text);
         return go("prescription");

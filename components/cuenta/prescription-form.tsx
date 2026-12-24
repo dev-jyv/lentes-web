@@ -15,6 +15,7 @@ import {
 import type { GuestPrescriptionInput, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { ALLOWED_TYPES, MAX_FILE_BYTES, type AllowedType } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
+import { useHydrated } from "@/lib/use-hydrated";
 
 // La esfera es opcional por sí sola (SPEC 29): se exige la de cada ojo cuando no hay foto o cuando son micas.
 const power = z.string().trim().refine(
@@ -131,6 +132,7 @@ export function PrescriptionForm({
 } = {}) {
   const idPrefix = useId();
   const queryClient = useQueryClient();
+  const hydrated = useHydrated();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -207,7 +209,7 @@ export function PrescriptionForm({
 
   const e = errors as Record<string, { message?: string } | undefined>;
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form method="post" onSubmit={onSubmit} className="space-y-6">
       {!fixedKind && (
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-kind`} className="text-xs">{t("rx.form.kind")}</Label>
@@ -252,7 +254,7 @@ export function PrescriptionForm({
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {done && <p role="status" className="text-sm">{t("rx.form.sent")}</p>}
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={!hydrated || isSubmitting}>
         {isSubmitting ? t("rx.form.sending") : onGuestReady ? t("rx.form.useIt") : t("rx.form.submit")}
       </Button>
     </form>
