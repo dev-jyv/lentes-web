@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm } from "@/components/cuenta/prescription-form";
 import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
-import { FrameDetails, LineImage } from "@/components/tienda/cart-view";
+import { FrameDetails, hasMicas, LensDetails, LineImage } from "@/components/tienda/cart-view";
 import {
   createCheckout, getGetCartQueryKey, useGetCart, useListAddresses, useListPrescriptions,
 } from "@/lib/api/generated/api";
@@ -94,7 +94,8 @@ export function Stepper({ steps, states, locked = false, onOpen }: {
           <li key={s.key} className="flex flex-1 items-center gap-2 last:flex-none sm:gap-3" aria-current={state === "current" ? "step" : undefined}>
             {state === "done" ? (
               <button type="button" aria-disabled={locked || undefined} onClick={() => onOpen(s.key)} className="flex items-center gap-2 rounded-full outline-none aria-disabled:cursor-not-allowed focus-visible:ring-3 focus-visible:ring-ring/50">
-                {dot}{label}<span className="sr-only">{t("checkout.stepDone", { step: s.label })}</span>
+                {/* El nombre accesible es solo "Paso: completado"; la etiqueta visible lo repetiría. */}
+                {dot}<span aria-hidden="true" className="contents">{label}</span><span className="sr-only">{t("checkout.stepDone", { step: s.label })}</span>
               </button>
             ) : (
               <span className="flex items-center gap-2">{dot}{label}<span className="sr-only sm:hidden">{s.label}</span></span>
@@ -190,8 +191,25 @@ function RxGroup({
   );
 }
 
+// Total con envío. La API calcula el envío vigente desde que lo agregó al carrito; una API anterior no lo manda y entonces
+// el resumen muestra solo el subtotal, como antes.
+export const cartShipping = (cart: Cart): number | null => cart.shipping_cents ?? null;
+export const cartTotal = (cart: Cart) => cart.subtotal_cents + (cartShipping(cart) ?? 0);
+
+// Monto junto al botón de pago: en celular el resumen queda arriba, plegado, y lejos de "Pagar".
+export function PayTotal({ cart }: { cart: Cart }) {
+  return (
+    <p className="flex items-baseline justify-between gap-2">
+      <span>{cartShipping(cart) != null ? t("checkout.total") : t("cart.subtotal")}</span>
+      <strong className="font-display text-2xl">{formatMxn(cartTotal(cart))}</strong>
+    </p>
+  );
+}
+
 export function SummaryContent({ cart }: { cart: Cart }) {
   const hasFrames = cart.items.some((i) => i.category === "frame");
+  const shipping = cartShipping(cart);
+  const total = cartTotal(cart);
   return (
     <div className="space-y-4">
       <ul className="space-y-4">
@@ -205,20 +223,28 @@ export function SummaryContent({ cart }: { cart: Cart }) {
                 <span className="font-medium">{t("format.quantity", { count: i.quantity })}{i.product.name}</span>
                 <span className="shrink-0">{formatMxn(i.line_total_cents)}</span>
               </div>
-              {i.category === "frame" && <FrameDetails item={i} />}
+              {i.category === "frame" ? <FrameDetails item={i} /> : i.category === "contact_lens" && <LensDetails item={i} />}
             </div>
           </li>
         ))}
       </ul>
-      <div className="flex items-baseline justify-between border-t pt-4">
-        <span>{t("cart.subtotal")}</span>
-        <strong className="font-display text-2xl">{formatMxn(cart.subtotal_cents)}</strong>
-      </div>
-      <p className="text-xs text-muted-foreground">{t("checkout.priceNote")}</p>
+      <dl className="space-y-2 border-t pt-4">
+        {shipping != null && (
+          <div className="flex justify-between text-sm">
+            <dt>{t("checkout.shipping")}</dt>
+            <dd>{shipping > 0 ? formatMxn(shipping) : t("checkout.shippingFree")}</dd>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between">
+          <dt>{shipping != null ? t("checkout.total") : t("cart.subtotal")}</dt>
+          <dd><strong className="font-display text-2xl">{formatMxn(total)}</strong></dd>
+        </div>
+      </dl>
+      <p className="text-xs text-muted-foreground">{shipping != null ? t("checkout.priceNoteWithShipping") : t("checkout.priceNote")}</p>
       {hasFrames && (
         <p className="text-xs text-muted-foreground">
           {cart.frame_lead_time_days != null && <>{t("checkout.leadTime", { time: formatLeadTime(cart.frame_lead_time_days) })} </>}
-          {rich(t("checkout.customLenses"), { link: (c) => <Link href="/cambios-y-devoluciones" className="underline">{c}</Link> })}
+          {hasMicas(cart.items) && rich(t("checkout.customLenses"), { link: (c) => <Link href="/cambios-y-devoluciones" className="underline">{c}</Link> })}
         </p>
       )}
     </div>
@@ -332,7 +358,7 @@ export function CheckoutForm() {
     }] : []),
     { key: "payment", label: t("checkout.steps.payment") },
   ];
-  const complete: Record<StepKey, boolean> = { contact: true, address: !!address, prescription: !rxMissing, payment: false };
+  const complete: Record<StepKey, boolean> = { contact: true, address: !!address, prescription: !rxMissing && !rxError, payment: false };
   const openable = (k: StepKey) => steps.slice(0, steps.findIndex((s) => s.key === k)).every((s) => complete[s.key]);
   // Se abre el primer paso incompleto hasta que el cliente elija otro. Elegir algo dentro de un paso lo fija abierto: si
   // no, al completarse se cerraría solo y saltaría al siguiente sin que el cliente pulse "Continuar".
@@ -348,9 +374,12 @@ export function CheckoutForm() {
     setOpenStep(k);
     requestAnimationFrame(() => document.getElementById(`step-${k}-header`)?.focus());
   };
+  // Tras un paso, el siguiente que falte: si el cliente solo corrigió un paso ya hecho, no se le pide confirmar de nuevo
+  // los demás.
   const next = (k: StepKey) => {
-    const following = steps[steps.findIndex((s) => s.key === k) + 1];
-    if (following) go(following.key);
+    const following = steps.slice(steps.findIndex((s) => s.key === k) + 1);
+    const target = following.find((s) => !complete[s.key]);
+    if (target) go(target.key);
   };
   const pickedRxs = [
     needsRx ? prescriptions.find((r) => r.id === prescriptionId) : undefined,
@@ -419,7 +448,7 @@ export function CheckoutForm() {
               {t("checkout.summaryToggle")}
               <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             </span>
-            <strong className="font-display text-lg">{formatMxn(cart.subtotal_cents)}</strong>
+            <strong className="font-display text-lg">{formatMxn(cartTotal(cart))}</strong>
           </summary>
           <div className="border-t p-4"><SummaryContent cart={cart} /></div>
         </details>
@@ -450,6 +479,8 @@ export function CheckoutForm() {
             ) : (
               <AddressForm
                 idPrefix="checkout-address"
+                // Con direcciones guardadas, la nueva solo pasa a ser la predeterminada si el cliente lo marca.
+                showDefault={addresses.length > 0}
                 onCancel={addresses.length > 0 ? () => setAdding(false) : undefined}
                 onSaved={(a) => { setPicked(a.id); setAdding(false); next("address"); }}
               />
@@ -485,7 +516,7 @@ export function CheckoutForm() {
                     {t("checkout.rx.skip")}
                   </Button>
                 )}
-                <Button size="lg" className="px-6" disabled={rxMissing} onClick={() => next("prescription")}>{t("checkout.continue")}</Button>
+                <Button size="lg" className="px-6" disabled={rxMissing} onClick={() => { setRxError(null); next("prescription"); }}>{t("checkout.continue")}</Button>
               </div>
             </StepPanel>
           )}
@@ -509,6 +540,7 @@ export function CheckoutForm() {
               <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t("checkout.payment.note")}
             </p>
             {(cartNotice ?? error) && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{cartNotice ?? error}</p>}
+            <PayTotal cart={cart} />
             <Button size="lg" className="h-12 w-full text-base" aria-busy={paying || undefined}
               disabled={!addressId || rxMissing || paying} onClick={pay}>
               {paying ? t("checkout.redirecting") : t("checkout.pay")}

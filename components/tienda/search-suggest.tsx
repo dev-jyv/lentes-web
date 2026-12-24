@@ -10,6 +10,7 @@ import { useListProducts } from "@/lib/api/generated/api";
 import type { HomeBanner, Product } from "@/lib/api/generated/model";
 import { formatMxn, productHref } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { rankByQuery } from "@/lib/search";
 import { imageSrc } from "@/lib/images";
 import type { NavLink } from "@/lib/navigation";
 
@@ -46,14 +47,16 @@ export function SearchSuggest({ id, className = "", chips, featured, recommended
     { query: { enabled: searching, retry: false, placeholderData: keepPreviousData } },
   );
   const failed = live.isError || (live.data !== undefined && live.data.status !== 200);
-  const results = live.data?.status === 200 ? live.data.data.items : [];
+  const results = live.data?.status === 200 ? rankByQuery(live.data.data.items, query) : [];
   const ready = searching && !live.isPlaceholderData && !live.isFetching;
   const products = compact ? [] : searching ? results : featured;
 
   const options = [...chips.map((c) => c.href), ...products.map(productHref)];
   const optionId = (i: number) => `${id}-op-${i}`;
   const panelId = `${id}-panel`;
-  const expanded = open && enabled && (!compact || chips.length > 0);
+  // En celular no hay búsqueda en vivo: las categorías sugeridas solo se ofrecen con el campo vacío, porque al escribir
+  // dejarían de tener relación con el texto (p. ej. "Cuadrado" al escribir "biofin").
+  const expanded = open && enabled && (!compact || (chips.length > 0 && value.trim() === ""));
   const close = () => {
     setOpen(false);
     setActive(-1);

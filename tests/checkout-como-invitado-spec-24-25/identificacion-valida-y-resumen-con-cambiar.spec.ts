@@ -1,6 +1,7 @@
 // spec: specs/pruebas-de-compras.md
 // seed: tests/seed.spec.ts
 import { expect, test } from "@playwright/test";
+import { lensCart, mockGuestApi, payAndLeave, payButton } from "../checkout-receta-opcional-spec-29/mocks";
 import { addFrameAnonymous } from "../support/api";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -29,7 +30,8 @@ test.describe("Checkout como invitado (SPEC-24/25)", () => {
     await expect(nombre).toHaveAttribute("autocomplete", "given-name");
     await expect(apellidos).toHaveAttribute("autocomplete", "family-name");
     await expect(telefono).toHaveAttribute("autocomplete", "tel-national");
-    await expect(telefono).toHaveAttribute("inputmode", "numeric");
+    // "tel" y no "numeric": el teclado del celular ofrece "+" para la lada +52, que el formulario acepta.
+    await expect(telefono).toHaveAttribute("inputmode", "tel");
 
     await email.fill("invitada@example.test");
     await nombre.fill("Ana");
@@ -53,5 +55,23 @@ test.describe("Checkout como invitado (SPEC-24/25)", () => {
     await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Ana");
     await expect(page.getByLabel("Apellidos")).toHaveValue("Prueba");
     await expect(page.getByLabel("Teléfono celular (10 dígitos)")).toHaveValue("5512345678");
+  });
+
+  test("Corregir el telefono del contacto corrige el del envio prellenado", async ({ page }) => {
+    // Todo simulado; el borrador trae el mismo nombre y telefono en Identificacion y Envio.
+    const { sent } = await mockGuestApi(page, { cart: lensCart() });
+    await page.goto("/checkout");
+    await page.getByRole("button", { name: "Continuar sin receta" }).click();
+    await expect(payButton(page)).toBeEnabled();
+    await page.locator("#step-contact-header").click();
+    await page.getByLabel("Nombre", { exact: true }).fill("Anabel");
+    await page.getByLabel("Teléfono celular (10 dígitos)").fill("+52 1 55 8765 4321");
+    await page.getByRole("button", { name: "Continuar al envío" }).click();
+    await expect(payButton(page)).toBeEnabled();
+    await page.waitForTimeout(300); // el Turnstile simulado entrega el token
+    await payAndLeave(page);
+    expect(sent.checkout[0]).toMatchObject({
+      contact: { first_name: "Anabel", phone: "5587654321" }, address: { recipient: "Anabel Prueba", phone: "5587654321" },
+    });
   });
 });

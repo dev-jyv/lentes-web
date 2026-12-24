@@ -128,8 +128,8 @@ async function ejecutarK2(page: Page, baseURL: string, movil: boolean) {
     await expect.soft(li.locator(".optic")).toContainText(/CB /);
     await expect.soft(li.locator(".optic")).toContainText(/Diám /);
   }
-  // Armazón: desglose "Armazón $X + micas $Y" y enlace Cambiar color o micas.
-  await expect.soft(lineaArmazon.getByText(/Armazón \$[\d,]+\.\d{2} \+ micas \$[\d,]+\.\d{2}/)).toBeVisible();
+  // Armazón: desglose ("Armazón $X, sin micas" o "Armazón $X + micas $Y") y enlace Cambiar color o micas.
+  await expect.soft(lineaArmazon.getByText(/Armazón \$[\d,]+\.\d{2}(, sin micas| \+ micas (\$[\d,]+\.\d{2}|incluidas))/)).toBeVisible();
   await expect.soft(lineaArmazon.getByRole("link", { name: "Cambiar color o micas" })).toHaveAttribute("href", /^\/armazones\//);
 
   await verificarTotales(page, "inicial");

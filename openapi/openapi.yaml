@@ -356,7 +356,8 @@ paths:
       summary: Agrega una variante para un ojo (suma si la línea ya existe)
       description: |
         Sin sesión ni token válido crea un carrito anónimo y devuelve `cart_token`; el cliente debe
-        guardarlo y enviarlo en `X-Cart-Token`. Falla con 409 si no hay existencias suficientes.
+        guardarlo y enviarlo en `X-Cart-Token`. Falla con 409 si no hay existencias suficientes: se suman todas las
+        líneas de la misma variante (ojo derecho e izquierdo; un armazón con distintos paquetes o tratamientos).
       security:
         - {}
         - bearerAuth: []
@@ -383,6 +384,9 @@ paths:
     patch:
       operationId: updateCartItem
       summary: Cambia la cantidad de una línea
+      description: |
+        `409` si al subir la cantidad la suma de las líneas de la misma variante rebasa las existencias, o si la línea
+        sola las rebasa. Bajarla siempre se permite mientras la línea no rebase por sí sola lo disponible.
       security:
         - {}
         - bearerAuth: []
@@ -3212,11 +3216,12 @@ components:
         lens_package:
           type: object
           nullable: true
-          required: [id, name, requires_prescription]
+          required: [id, name, requires_prescription, vision_type]
           properties:
             id: { type: string, format: uuid }
             name: { type: string }
             requires_prescription: { type: boolean }
+            vision_type: { $ref: "#/components/schemas/VisionType" }
         frame_price_cents: { type: integer, format: int64, nullable: true }
         package_price_cents: { type: integer, format: int64, nullable: true }
         lens_treatment: { allOf: [{ $ref: "#/components/schemas/LensTreatmentRef" }], nullable: true }
@@ -3240,13 +3245,20 @@ components:
         color: { type: string, nullable: true }
     Cart:
       type: object
-      required: [items, subtotal_cents, item_count, frame_lead_time_days]
+      required: [items, subtotal_cents, shipping_cents, item_count, frame_lead_time_days]
       properties:
         frame_lead_time_days: { type: integer, nullable: true, description: "Días estimados de entrega de armazones; `null` con la venta desactivada." }
         items:
           type: array
           items: { $ref: "#/components/schemas/CartItem" }
         subtotal_cents: { type: integer, format: int64, description: Centavos MXN }
+        shipping_cents:
+          type: integer
+          format: int64
+          description: |
+            Envío vigente en centavos MXN, con la misma regla del checkout (tarifa plana; 0 si el subtotal alcanza el
+            umbral de envío gratis o la tarifa es 0). `0` con el carrito vacío. El checkout lo recalcula con los precios del
+            momento de pagar.
         item_count: { type: integer, description: Total de cajas }
         cart_token:
           type: string

@@ -63,7 +63,10 @@ export default async function FramesPage({ searchParams }: { searchParams: Searc
     {
       title: t("catalog.filters.price"), name: "max_price_cents",
       options: [
-        ...FRAME_PRICE_BANDS.map((band) => ({ value: String(band), label: priceBandLabel(band) })),
+        // Igual que en el menú: un rango solo aparece si lleva a algún armazón (o si ya está elegido).
+        ...FRAME_PRICE_BANDS
+          .filter((band) => String(band) === params.max_price_cents || band >= (facets?.min_price_cents ?? 0))
+          .map((band) => ({ value: String(band), label: priceBandLabel(band) })),
         // Un precio fuera de los rangos (URL compartida) conserva una etiqueta legible en su chip.
         ...(params.max_price_cents && !FRAME_PRICE_BANDS.map(String).includes(params.max_price_cents)
           ? [{ value: params.max_price_cents, label: t("catalog.upTo", { price: formatMxn(Number(params.max_price_cents)) }) }]

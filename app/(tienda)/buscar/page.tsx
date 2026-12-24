@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/tienda/product-card";
 import { SearchTracker } from "@/components/tienda/search-tracker";
 import { listProducts } from "@/lib/api/generated/api";
 import { t } from "@/lib/i18n";
+import { rankByQuery } from "@/lib/search";
 import { rich } from "@/lib/rich";
 
 export const metadata: Metadata = {
@@ -32,8 +33,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       ])
     : [null, null];
   const failed = valid && (frames?.status !== 200 || lenses?.status !== 200);
-  const frameItems = frames?.status === 200 ? frames.data.items : [];
-  const lensItems = lenses?.status === 200 ? lenses.data.items : [];
+  const frameItems = frames?.status === 200 ? rankByQuery(frames.data.items, q) : [];
+  const lensItems = lenses?.status === 200 ? rankByQuery(lenses.data.items, q) : [];
   const total = frameItems.length + lensItems.length;
 
   return (

@@ -6,7 +6,7 @@ import type { Cart } from "@/lib/api/generated/model";
 const TIMEOUT_MS = 15_000;
 
 const contents = (cart: Cart) =>
-  JSON.stringify([cart.subtotal_cents, cart.items.map((i) => [
+  JSON.stringify([cart.subtotal_cents, cart.shipping_cents ?? 0, cart.items.map((i) => [
     i.id, i.quantity, i.line_total_cents, i.product.requires_prescription, i.lens_package?.requires_prescription ?? false,
   ]).sort()]);
 

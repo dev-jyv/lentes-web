@@ -11,7 +11,8 @@ import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm, rxSummary } from "@/components/cuenta/prescription-form";
 import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import {
-  addressLine, CartNotice, CheckoutSkeleton, EmptyCheckout, micasHref, StepPanel, Stepper, SummaryContent, type StepKey, type StepState,
+  addressLine, CartNotice, cartTotal, CheckoutSkeleton, EmptyCheckout, micasHref, PayTotal, StepPanel, Stepper, SummaryContent,
+  type StepKey, type StepState,
 } from "@/components/tienda/checkout-form";
 import { useTurnstile } from "@/components/turnstile";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,9 @@ import { confirmCart } from "@/lib/confirm-cart";
 import { formatMxn } from "@/lib/format";
 import { readGuestDraft, writeGuestDraft, type GuestDraft } from "@/lib/guest-checkout";
 import { LEGAL_REVIEWED } from "@/lib/legal";
+import { normalizePhone } from "@/lib/phone";
 import { t } from "@/lib/i18n";
+import { revealFirstInvalid } from "@/lib/form";
 import { rich } from "@/lib/rich";
 import { usePayAttempt } from "@/lib/use-pay-attempt";
 
@@ -35,7 +38,7 @@ const contactSchema = z.object({
   email: z.string().trim().email(t("validation.invalidEmail")),
   first_name: z.string().trim().min(1, t("validation.required")).max(80, t("validation.max80")),
   last_name: z.string().trim().min(1, t("validation.required")).max(80, t("validation.max80")),
-  phone: z.string().transform((v) => v.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{10}$/, t("validation.tenDigits"))),
+  phone: z.string().transform(normalizePhone).pipe(z.string().regex(/^\d{10}$/, t("validation.tenDigits"))),
   marketing_opt_in: z.boolean(),
 });
 
@@ -57,7 +60,7 @@ function ContactForm({ initial, onDone, onLogin }: { initial?: Contact; onDone: 
     );
   };
   return (
-    <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit((v) => onDone(v))}>
+    <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit((v) => onDone(v), (_, e) => revealFirstInvalid(e?.target))}>
       <p className="text-sm text-muted-foreground sm:col-span-2">{t("checkout.guest.contactIntro")}</p>
       {field("email", t("checkout.guest.email"), { type: "email", autoComplete: "email" }, true)}
       <p className="-mt-2 text-sm text-muted-foreground sm:col-span-2">
@@ -67,7 +70,7 @@ function ContactForm({ initial, onDone, onLogin }: { initial?: Contact; onDone: 
       </p>
       {field("first_name", t("checkout.guest.firstName"), { autoComplete: "given-name" })}
       {field("last_name", t("checkout.guest.lastName"), { autoComplete: "family-name" })}
-      {field("phone", t("checkout.guest.phone"), { type: "tel", inputMode: "numeric", autoComplete: "tel-national" })}
+      {field("phone", t("checkout.guest.phone"), { type: "tel", inputMode: "tel", autoComplete: "tel-national" })}
       {LEGAL_REVIEWED && (
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
           <input type="checkbox" className="mt-0.5 size-4 accent-[var(--blue)]" {...register("marketing_opt_in")} />
@@ -177,13 +180,27 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     setOpenStep(k);
     requestAnimationFrame(() => document.getElementById(`step-${k}-header`)?.focus());
   };
+  // Tras un paso, el siguiente que falte: si el cliente solo corrigió un paso ya hecho, no se le pide confirmar de nuevo
+  // los demás.
   const next = (k: StepKey) => {
-    const following = steps[steps.findIndex((s) => s.key === k) + 1];
-    if (following) go(following.key);
+    const following = steps.slice(steps.findIndex((s) => s.key === k) + 1);
+    const target = following.find((s) => !complete[s.key]);
+    if (target) go(target.key);
   };
   const save = (patch: GuestDraft) => {
     writeGuestDraft(patch);
     setDraft((d) => ({ ...d, ...patch }));
+  };
+  // Envío se prellena con el nombre y el teléfono del contacto: si el cliente los corrige, la dirección que los conserva
+  // iguales también cambia. Con otro destinatario o teléfono, se respeta lo que escribió.
+  const saveContact = (c: Contact) => {
+    const fullName = (v: Contact) => `${v.first_name} ${v.last_name}`;
+    if (!contact || !address) return save({ contact: c });
+    save({ contact: c, address: {
+      ...address,
+      recipient: address.recipient === fullName(contact) ? fullName(c) : address.recipient,
+      phone: address.phone === contact.phone ? c.phone : address.phone,
+    } });
   };
   const panel = (k: StepKey, title: string) => ({
     stepKey: k, index: steps.findIndex((s) => s.key === k) + 1, title, state: states[k],
@@ -251,7 +268,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
               {t("checkout.summaryToggle")}
               <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             </span>
-            <strong className="font-display text-lg">{formatMxn(cart.subtotal_cents)}</strong>
+            <strong className="font-display text-lg">{formatMxn(cartTotal(cart))}</strong>
           </summary>
           <div className="border-t p-4"><SummaryContent cart={cart} /></div>
         </details>
@@ -260,7 +277,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
           <StepPanel {...panel("contact", t("checkout.guest.contactTitle"))} summary={contact && (
             <>{contact.email}<br />{contact.first_name} {contact.last_name} · {contact.phone}</>
           )}>
-            <ContactForm initial={contact} onLogin={onLogin} onDone={(c) => { save({ contact: c }); next("contact"); }} />
+            <ContactForm initial={contact} onLogin={onLogin} onDone={(c) => { saveContact(c); next("contact"); }} />
           </StepPanel>
 
           <StepPanel {...panel("address", t("checkout.address.title"))} summary={address && (
@@ -327,6 +344,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
             {turnstile.widget}
             {cartNotice && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{cartNotice}</p>}
             {stepError("payment")}
+            <PayTotal cart={cart} />
             <Button size="lg" className="h-12 w-full text-base" aria-busy={paying || undefined}
               disabled={!contact || !address || !rxDone || paying} onClick={pay}>
               {paying ? t("checkout.redirecting") : t("checkout.pay")}

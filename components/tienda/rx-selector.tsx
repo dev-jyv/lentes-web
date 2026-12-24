@@ -21,6 +21,7 @@ import { track } from "@/lib/analytics";
 import { useCatalog } from "@/components/catalog-provider";
 import { formatMxn } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { focusAndReveal, revealFirstInvalid } from "@/lib/form";
 import { rich } from "@/lib/rich";
 
 type EyeValues = { sphere: string; cylinder: string; axis: string; addition: string; dominance: string };
@@ -305,7 +306,7 @@ export function RxSelector({ product }: { product: ProductDetail }) {
   const onSubmit = handleSubmit(async (v) => {
     setError(null);
     if (!confirmed) {
-      confirmRef.current?.focus();
+      focusAndReveal(confirmRef.current);
       return setError(t("rx.selector.confirmRequired"));
     }
     // El mutator lanza si falla la red: sin el catch no habría ningún aviso.
@@ -365,7 +366,10 @@ export function RxSelector({ product }: { product: ProductDetail }) {
       category: "contact_lens", lens_package: null,
     });
     cartDrawer.open();
-  }, () => setError(confirmed ? null : t("rx.selector.confirmRequired")));
+  }, (_, e) => {
+    setError(confirmed ? null : t("rx.selector.confirmRequired"));
+    revealFirstInvalid(e?.target);
+  });
 
   const packaging = product.replacement && product.pieces_per_box != null
     ? t("lenses.packaging", { replacement: catalog.label("replacement", product.replacement), count: product.pieces_per_box })

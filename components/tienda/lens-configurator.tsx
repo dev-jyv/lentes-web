@@ -292,7 +292,8 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
           )}
           <div className="min-w-0 flex-1 text-center">
             <p className="text-xs text-muted-foreground">{t("frames.configurator.stepOf", { current: index + 1, total })}</p>
-            <SheetTitle render={<h2 ref={heading} tabIndex={-1} />} className="truncate text-lg font-bold outline-none">
+            {/* Sin truncar: a 320 px el título largo ("Elige tu necesidad visual") baja a un segundo renglón completo. */}
+            <SheetTitle render={<h2 ref={heading} tabIndex={-1} />} className="text-base leading-tight font-bold text-balance outline-none sm:text-lg">
               {stepTitle[step]}
             </SheetTitle>
           </div>

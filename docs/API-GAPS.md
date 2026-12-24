@@ -41,6 +41,13 @@ Todo lo que la tienda usa ya está en el contrato real; **no queda ningún contr
   es todo o nada por renglón (agotado o descontinuado se avisa y no se agrega) y usa el precio vigente. Un pedido ajeno es `404`. Reglas: `lentes-api/docs/REORDER.md`.
   La web muestra los renglones no disponibles antes de ir al carrito.
 
+- **Envío y necesidad visual en el carrito** (`lentes-api`, rama `fix/cart-stock-por-variante`): `Cart.shipping_cents` es el envío vigente, calculado con la misma regla
+  que el checkout (`SHIPPING_FLAT_CENTS`, `FREE_SHIPPING_THRESHOLD_CENTS`), y `CartItem.lens_package.vision_type` distingue "Solo armazón". El resumen del checkout muestra
+  envío ("Gratis" o su costo) y total, y no habla de micas cuando no las hay. Mientras la API desplegada no los mande, la web cae al comportamiento anterior: solo subtotal,
+  y el desglose de micas sin distinguir "Solo armazón" (no se adivina: "Sin graduación" sin tratamiento tampoco lleva receta ni costo).
+- **Existencias por variante:** el `409` de `POST /v1/cart/items` y `PATCH /v1/cart/items/{id}` cuenta la suma de todas las líneas de la misma variante (armazón con
+  paquetes distintos, o lentes con la misma graduación en ambos ojos), no solo la línea.
+
 ## Pendiente de verificar de punta a punta
 
 Todo el flujo está probado en la API con Postgres real y servicios externos simulados, y la web compila con el contrato real. **No** se ha ejecutado contra:

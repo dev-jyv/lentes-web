@@ -20,6 +20,7 @@ import { safeNext } from "@/lib/safe-next";
 import { takeSignupEmail } from "@/lib/guest-checkout";
 import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
+import { normalizePhone } from "@/lib/phone";
 import { rich } from "@/lib/rich";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -162,8 +163,8 @@ export function LoginForm({ next, onSuccess }: { next?: string; onSuccess?: () =
   );
 }
 
-// Teléfono mexicano opcional: se quitan espacios y guiones antes de exigir 10 dígitos.
-const phone = z.string().transform((v) => v.replace(/[\s-]/g, ""))
+// Teléfono mexicano opcional: se quitan espacios, guiones y la lada +52 antes de exigir 10 dígitos.
+const phone = z.string().transform(normalizePhone)
   .refine((v) => v === "" || /^\d{10}$/.test(v), t("validation.tenDigits"));
 
 const legalLinks = {
