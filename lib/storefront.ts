@@ -8,6 +8,14 @@ const HOME_REVALIDATE_SECONDS = 60;
 // Etiquetas de atributos (SPEC 16): la API las cachea 300 s.
 const CATALOGS_REVALIDATE_SECONDS = 300;
 
+// Para fichas y marcas: solo un 404 de la API significa "no existe". Un 429 o 5xx lanza y muestra app/error.tsx; tratarlo como
+// 404 le diría al cliente y a los buscadores que el producto desapareció.
+export function foundOrThrow<T>(res: { status: 200; data: T } | { status: number; data: unknown }): T | undefined {
+  if (res.status === 200) return res.data as T;
+  if (res.status === 404) return undefined;
+  throw new Error(`La API respondió ${res.status}`);
+}
+
 // Una falla de la API nunca rompe la página: devuelve null y cada sección decide qué mostrar.
 export async function loadFacets(category: ProductCategory): Promise<CatalogFacets | null> {
   try {
