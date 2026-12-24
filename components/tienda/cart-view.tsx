@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -191,14 +192,18 @@ function CartSummary({ cart }: { cart: Cart }) {
 
 export function CartView({ variant = "page" }: { variant?: Variant }) {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useGetCart();
+  const { data, isLoading, isFetching, isError, isPaused, isStale, failureCount, refetch } = useGetCart();
   // 200 trae el carrito actualizado; ante 409 (sin existencias) u otro error se vuelve a consultar.
-  const onSuccess = (res: { status: number }) =>
-    res.status === 200
-      ? queryClient.setQueryData(getGetCartQueryKey(), res)
-      : queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
-  const update = useUpdateCartItem({ mutation: { onSuccess } });
-  const remove = useDeleteCartItem({ mutation: { onSuccess } });
+  // No se espera esa consulta: sin conexión queda en pausa y dejaría el carrito bloqueado.
+  const onSuccess = (res: { status: number }) => {
+    if (res.status === 200) queryClient.setQueryData(getGetCartQueryKey(), res);
+    else void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+  };
+  // Una relectura que salió antes de este cambio traería de vuelta el carrito anterior.
+  const onMutate = () => queryClient.cancelQueries({ queryKey: getGetCartQueryKey() });
+  // Sin conexión falla al momento y avisa; por omisión React Query pausa la petición y la enviaría sola al volver la red.
+  const update = useUpdateCartItem({ mutation: { onMutate, onSuccess, networkMode: "always" } });
+  const remove = useDeleteCartItem({ mutation: { onMutate, onSuccess, networkMode: "always" } });
   // El ref corta los clics repetidos antes de que React vuelva a pintar; el estado dice qué renglón
   // muestra el loader. Mientras hay una operación en curso, todo el carrito queda bloqueado.
   const inFlight = useRef(false);
@@ -239,8 +244,14 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
 
   const drawer = variant === "drawer";
   if (isLoading) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
-  const cart = data?.status === 200 ? data.data : undefined;
-  if (!cart || cart.items.length === 0) {
+  const outdated = isCartOutdated({ isError, isPaused, isFetching, failureCount });
+  if (data?.status !== 200 || (outdated && data.data.items.length === 0)) {
+    return <CartLoadError onRetry={() => void refetch()} retrying={isFetching} className={drawer ? "px-5 py-12" : "py-10"} />;
+  }
+  const cart = data.data;
+  // Vacío, pero con una relectura en curso: puede faltar lo que se acaba de agregar.
+  if (cart.items.length === 0 && isStale && isFetching) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
+  if (cart.items.length === 0) {
     return (
       <div className={cn("space-y-4 text-center", drawer ? "px-5 py-12" : "py-10")}>
         <p className="text-muted-foreground">{t("cart.empty")}</p>
@@ -262,10 +273,12 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
     </ul>
   );
 
+  const notice = outdated && <CartLoadError outdated onRetry={() => void refetch()} retrying={isFetching} className="p-5 text-sm" />;
+
   if (drawer) {
     return (
       <>
-        <div className="min-h-0 flex-1 overflow-y-auto">{lines}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{notice}{lines}</div>
         <div className="border-t bg-secondary p-5">
           <CartSummary cart={cart} />
         </div>
@@ -275,7 +288,7 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-      {lines}
+      <div>{notice}{lines}</div>
       <aside className="h-fit rounded-xl border bg-card p-5 lg:sticky lg:top-36">
         <CartSummary cart={cart} />
       </aside>

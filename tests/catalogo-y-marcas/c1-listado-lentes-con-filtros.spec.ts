@@ -8,10 +8,22 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const filtros = (page: Page) => page.getByRole("complementary", { name: "Filtros" });
 const tarjetas = (page: Page) => page.locator("main a[href^='/lentes/']");
 
+async function combinacionVacia(page: Page) {
+  const base = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/v1").replace(/\/$/, "");
+  for (const brand of ["acuvue", "coopervision", "air-optix"]) {
+    for (const type of ["multifocal", "toric", "spherical"]) {
+      for (const replacement of ["monthly", "daily", "biweekly"]) {
+        const query = `brand=${brand}&lens_type=${type}&replacement=${replacement}`;
+        const res = await page.request.get(`${base}/products?category=contact_lens&${query}`);
+        if (res.ok() && (await res.json()).items.length === 0) return query;
+      }
+    }
+  }
+  return null;
+}
+
 test.describe("Catalogo y marcas", () => {
-  // BUG: las imágenes de producto deben cargar (naturalWidth > 0) — products/acuvue-oasys-1-day/1.jpg, products/air-optix-plus-hydraglyde/1.jpg y products/air-optix-plus-hydraglyde-astigmatismo/1.jpg devuelven 404 en R2 (dato, no código)
-  // Detectado por /test-healer el 2026-11-26; el resto de bugs se corrigió el 2026-11-27. Quitar test.skip cuando se suban las imágenes a R2.
-  test.skip("C1 Listado /lentes con filtros", async ({ page }) => {
+  test("C1 Listado /lentes con filtros", async ({ page }) => {
     // 1. Precondicion: ANONIMO, escritorio. Abrir /lentes.
     await page.goto("/lentes");
     await expect(page.getByRole("heading", { level: 1, name: "Lentes de contacto" })).toBeVisible();
@@ -61,14 +73,14 @@ test.describe("Catalogo y marcas", () => {
     await expect(barra.getByRole("link", { name: "Diario", exact: true })).toHaveClass(/font-semibold/);
     await expect(tarjetas(page).first()).toContainText("Diario");
 
-    // Combinacion sin resultados: estado vacio claro
-    await page.goto("/lentes?brand=acuvue&lens_type=toric&replacement=monthly");
-    await expect(page).toHaveURL(/brand=acuvue.*lens_type=toric.*replacement=monthly/);
+    // Combinacion sin resultados: estado vacio claro. Se busca en la API porque el catalogo cambia con los datos.
+    const vacia = await combinacionVacia(page);
+    expect(vacia, "alguna combinacion de filtros sin productos").toBeTruthy();
+    await page.goto(`/lentes?${vacia}`);
     await expect(page.getByText("No encontramos lentes con esos filtros.")).toBeVisible();
     await expect(tarjetas(page)).toHaveCount(0);
 
     // 2. Revisar todas las tarjetas: ninguna imagen rota
-    // HAL-02: 3 tarjetas de Acuvue tienen la imagen rota; esta aserción debe fallar hasta corregirlo.
     await page.goto("/lentes");
     const total = await tarjetas(page).count();
     for (let i = 0; i < total; i++) {

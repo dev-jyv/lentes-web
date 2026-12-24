@@ -203,6 +203,8 @@
     "framePlusLenses": "Armazón {{frame}} + micas {{lenses}}",
     "changeFrameOptions": "Cambiar color o micas",
     "empty": "Tu carrito está vacío.",
+    "loadFailed": "No pudimos cargar tu carrito. Intenta de nuevo.",
+    "refreshFailed": "No pudimos actualizar tu carrito. Puede que falten cambios recientes.",
     "frameUnavailable": "Este armazón, sus micas o su tratamiento ya no están disponibles: quítalo y elige de nuevo.",
     "onlyLeft": "Solo quedan {{count}} en existencia.",
     "onDemand": "Bajo pedido: la entrega puede tardar más.",
@@ -292,6 +294,8 @@
       "notFound": "No encontramos la dirección o la receta. Revísalas e intenta de nuevo.",
       "paymentsDown": "Los pagos no están disponibles por ahora. Intenta más tarde.",
       "generic": "No pudimos iniciar el pago. Intenta de nuevo.",
+      "cartChanged": "Tu carrito cambió. Revisa el resumen y vuelve a pagar.",
+      "cartUnconfirmed": "No pudimos confirmar tu carrito y no iniciamos el pago. Intenta de nuevo.",
       "micas": "Tus micas requieren la graduación de cada ojo y la distancia pupilar."
     },
     "rx": {
@@ -768,7 +772,8 @@
       "specs": "Curva base {{baseCurves}} · Diámetro {{diameters}} mm",
       "boxes": "Cajas",
       "subtotal": "Subtotal",
-      "partialAdded": "Agregamos el ojo derecho, pero no pudimos agregar el ojo izquierdo. Intenta de nuevo."
+      "partialAdded": "Agregamos el ojo derecho, pero no pudimos agregar el ojo izquierdo. Intenta de nuevo.",
+      "addUnconfirmed": "No pudimos confirmar si se agregó al carrito. Revisa tu carrito antes de intentar de nuevo."
     }
   },
   "carousel": {

@@ -74,11 +74,11 @@ const problem = (status: number, detail: string) => ({
 });
 export type Reply = { status: number; detail?: string };
 
-const cors = {
+export const cors = {
   "access-control-allow-origin": new URL(process.env.BASE_URL ?? "http://localhost:3000").origin,
   "access-control-allow-credentials": "true",
   "access-control-allow-headers": "authorization, content-type, x-cart-token, x-order-token",
-  "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
 };
 
 // Responde como la API, con CORS y preflight; `handler` recibe solo las peticiones que no son OPTIONS.

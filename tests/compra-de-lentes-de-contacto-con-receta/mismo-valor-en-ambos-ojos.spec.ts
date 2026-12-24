@@ -24,6 +24,8 @@ test.describe("Compra de lentes de contacto con receta", () => {
     // Esfera del ojo derecho (primera opción) y copia al izquierdo.
     await esferaOd.click();
     const opciones = page.getByRole("option");
+    // count() no espera: sin esto la prueba se omitía si la lista aún no se pintaba.
+    await expect(opciones.first()).toBeVisible();
     test.skip((await opciones.count()) < 2, "El lente tiene una sola esfera");
     await opciones.first().click();
     const primera = (await esferaOd.innerText()).trim();
