@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm, rxSummary } from "@/components/cuenta/prescription-form";
+import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import {
   addressLine, CheckoutSkeleton, EmptyCheckout, micasHref, StepPanel, Stepper, SummaryContent, type StepKey, type StepState,
 } from "@/components/tienda/checkout-form";
@@ -133,8 +134,11 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
   }, [cartReady]);
 
   if (cartQuery.isLoading) return <CheckoutSkeleton />;
+  if (!cart || (cart.items.length === 0 && isCartOutdated(cartQuery))) {
+    return <CartLoadError onRetry={() => void cartQuery.refetch()} retrying={cartQuery.isFetching} className="py-12" />;
+  }
   // El carrito vacío se muestra igual que con sesión.
-  if (!cart || cart.items.length === 0) return <EmptyCheckout />;
+  if (cart.items.length === 0) return <EmptyCheckout />;
 
   const needsRx = cart.items.some((i) => i.product.requires_prescription);
   const needsGlassesRx = cart.items.some((i) => i.lens_package?.requires_prescription);

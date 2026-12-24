@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm } from "@/components/cuenta/prescription-form";
+import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import { FrameDetails, LineImage } from "@/components/tienda/cart-view";
 import {
   createCheckout, getGetCartQueryKey, useGetCart, useListAddresses, useListPrescriptions,
@@ -274,9 +275,18 @@ export function CheckoutForm() {
   }, [cartReady]);
 
   if (cartQuery.isLoading || addressesQuery.isLoading || rxQuery.isLoading) return <CheckoutSkeleton />;
-  const cart = cartQuery.data?.status === 200 ? cartQuery.data.data : undefined;
+  if (cartQuery.data?.status !== 200 || (cartQuery.data.data.items.length === 0 && isCartOutdated(cartQuery))) {
+    // La misma falla suele tirar direcciones y recetas: se releen también.
+    const retry = () => {
+      void cartQuery.refetch();
+      if (addressesQuery.data?.status !== 200) void addressesQuery.refetch();
+      if (rxQuery.data?.status !== 200) void rxQuery.refetch();
+    };
+    return <CartLoadError onRetry={retry} retrying={cartQuery.isFetching} className="py-12" />;
+  }
+  const cart = cartQuery.data.data;
   const addresses = addressesQuery.data?.status === 200 ? addressesQuery.data.data.items : [];
-  if (!cart || cart.items.length === 0) return <EmptyCheckout />;
+  if (cart.items.length === 0) return <EmptyCheckout />;
 
   const needsRx = cart.items.some((i) => i.product.requires_prescription);
   const needsGlassesRx = cart.items.some((i) => i.lens_package?.requires_prescription);
