@@ -9,24 +9,27 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm } from "@/components/cuenta/prescription-form";
+import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import { FrameDetails, hasMicas, LensDetails, LineImage } from "@/components/tienda/cart-view";
 import {
   createCheckout, getGetCartQueryKey, useGetCart, useListAddresses, useListPrescriptions,
 } from "@/lib/api/generated/api";
 import type { Address, Cart, CartItem, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
+import { confirmCart } from "@/lib/confirm-cart";
 import { formatLeadTime, formatMxn, productHref } from "@/lib/format";
 import { imageSrc } from "@/lib/images";
 import { hasRxValues, isUsable, rxName, rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/rich";
+import { usePayAttempt } from "@/lib/use-pay-attempt";
 
 export type StepKey = "contact" | "address" | "prescription" | "payment";
 export type StepState = "done" | "current" | "pending";
 
 // La API manda `detail` en español y apto para el cliente en 409 (existencias, receta, carrito vacío) y en 422 (micas
 // sin graduación o sin distancia pupilar, SPEC 29).
-export function checkoutMessage(status: number, detail?: string) {
+export function checkoutMessage(status?: number, detail?: string) {
   switch (status) {
     case 409:
       return detail ?? t("checkout.errors.unavailable");
@@ -69,7 +72,9 @@ function ChoiceCard({ name, checked, onChange, children }: { name: string; check
   );
 }
 
-export function Stepper({ steps, states, onOpen }: { steps: { key: StepKey; label: string }[]; states: Record<StepKey, StepState>; onOpen: (k: StepKey) => void }) {
+export function Stepper({ steps, states, locked = false, onOpen }: {
+  steps: { key: StepKey; label: string }[]; states: Record<StepKey, StepState>; locked?: boolean; onOpen: (k: StepKey) => void;
+}) {
   return (
     <ol aria-label={t("checkout.stepsLabel")} className="mb-8 flex items-center gap-2 text-sm sm:gap-3">
       {steps.map((s, i) => {
@@ -88,7 +93,7 @@ export function Stepper({ steps, states, onOpen }: { steps: { key: StepKey; labe
         return (
           <li key={s.key} className="flex flex-1 items-center gap-2 last:flex-none sm:gap-3" aria-current={state === "current" ? "step" : undefined}>
             {state === "done" ? (
-              <button type="button" onClick={() => onOpen(s.key)} className="flex items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <button type="button" aria-disabled={locked || undefined} onClick={() => onOpen(s.key)} className="flex items-center gap-2 rounded-full outline-none aria-disabled:cursor-not-allowed focus-visible:ring-3 focus-visible:ring-ring/50">
                 {/* El nombre accesible es solo "Paso: completado"; la etiqueta visible lo repetiría. */}
                 {dot}<span aria-hidden="true" className="contents">{label}</span><span className="sr-only">{t("checkout.stepDone", { step: s.label })}</span>
               </button>
@@ -262,6 +267,16 @@ export function CheckoutSkeleton() {
   );
 }
 
+// El paso de Pago se cerró con el botón que tenía el foco: el aviso lo recibe y queda a la vista.
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+export function CartNotice({ text }: { text: string }) {
+  return (
+    <p ref={focusOnMount} tabIndex={-1} role="alert" className="mb-6 scroll-mt-40 rounded-lg bg-destructive/10 p-3 text-sm text-destructive outline-none">
+      {text}
+    </p>
+  );
+}
+
 export function EmptyCheckout() {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-2xl border bg-card px-6 py-12 text-center">
@@ -289,7 +304,10 @@ export function CheckoutForm() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rxError, setRxError] = useState<string | null>(null);
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
   const [openStep, setOpenStep] = useState<StepKey | null>(null);
+
+  const beginAttempt = usePayAttempt(() => setPaying(false));
 
   const cartReady = cartQuery.data?.status === 200 && cartQuery.data.data.items.length > 0;
   useEffect(() => {
@@ -300,9 +318,18 @@ export function CheckoutForm() {
   }, [cartReady]);
 
   if (cartQuery.isLoading || addressesQuery.isLoading || rxQuery.isLoading) return <CheckoutSkeleton />;
-  const cart = cartQuery.data?.status === 200 ? cartQuery.data.data : undefined;
+  if (cartQuery.data?.status !== 200 || (cartQuery.data.data.items.length === 0 && isCartOutdated(cartQuery))) {
+    // La misma falla suele tirar direcciones y recetas: se releen también.
+    const retry = () => {
+      void cartQuery.refetch();
+      if (addressesQuery.data?.status !== 200) void addressesQuery.refetch();
+      if (rxQuery.data?.status !== 200) void rxQuery.refetch();
+    };
+    return <CartLoadError onRetry={retry} retrying={cartQuery.isFetching} className="py-12" />;
+  }
+  const cart = cartQuery.data.data;
   const addresses = addressesQuery.data?.status === 200 ? addressesQuery.data.data.items : [];
-  if (!cart || cart.items.length === 0) return <EmptyCheckout />;
+  if (cart.items.length === 0) return <EmptyCheckout />;
 
   const needsRx = cart.items.some((i) => i.product.requires_prescription);
   const needsGlassesRx = cart.items.some((i) => i.lens_package?.requires_prescription);
@@ -331,7 +358,7 @@ export function CheckoutForm() {
     }] : []),
     { key: "payment", label: t("checkout.steps.payment") },
   ];
-  const complete: Record<StepKey, boolean> = { contact: true, address: !!address, prescription: !rxMissing, payment: false };
+  const complete: Record<StepKey, boolean> = { contact: true, address: !!address, prescription: !rxMissing && !rxError, payment: false };
   const openable = (k: StepKey) => steps.slice(0, steps.findIndex((s) => s.key === k)).every((s) => complete[s.key]);
   // Se abre el primer paso incompleto hasta que el cliente elija otro. Elegir algo dentro de un paso lo fija abierto: si
   // no, al completarse se cerraría solo y saltaría al siguiente sin que el cliente pulse "Continuar".
@@ -341,6 +368,9 @@ export function CheckoutForm() {
   ])) as Record<StepKey, StepState>;
   // El foco sigue al paso que se abre con "Continuar" o "Cambiar", una vez pintado.
   const go = (k: StepKey) => {
+    // Mientras se confirma el carrito y se crea el pedido no se cambia la dirección ni la receta que ya se enviaron.
+    if (paying) return;
+    setCartNotice(null);
     setOpenStep(k);
     requestAnimationFrame(() => document.getElementById(`step-${k}-header`)?.focus());
   };
@@ -364,12 +394,23 @@ export function CheckoutForm() {
     if (!addressId || rxMissing || paying) return;
     setPaying(true);
     setError(null);
-    const res = await createCheckout({ address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null });
-    if (res.status !== 201) {
+    setCartNotice(null);
+    const isCurrent = beginAttempt();
+    const confirmed = await confirmCart(queryClient, cart);
+    if (!isCurrent()) return;
+    if (confirmed !== "same") {
       setPaying(false);
-      const text = checkoutMessage(res.status, (res.data as { detail?: string } | undefined)?.detail);
+      return setCartNotice(t(confirmed === "changed" ? "checkout.errors.cartChanged" : "checkout.errors.cartUnconfirmed"));
+    }
+    // El mutator lanza si falla la red: sin el catch el botón se quedaría en "Redirigiendo…" sin aviso.
+    const res = await createCheckout({
+      address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null,
+    }).catch(() => null);
+    if (res?.status !== 201) {
+      setPaying(false);
+      const text = checkoutMessage(res?.status, (res?.data as { detail?: string } | undefined)?.detail);
       // Micas sin graduación o sin DP (422): se corrige en el paso de receta.
-      if (res.status === 422 && needsGlassesRx) {
+      if (res?.status === 422 && needsGlassesRx) {
         setPickedGlassesRx(null);
         setRxError(text);
         return go("prescription");
@@ -387,13 +428,19 @@ export function CheckoutForm() {
     title: k === "address" ? t("checkout.address.title") : k === "prescription" ? rxTitle : t("checkout.payment.title"),
     state: states[k],
     open: current === k,
-    openable: openable(k),
+    openable: openable(k) && !paying,
     onOpen: () => go(k),
   });
 
   return (
     <div className="ph-no-capture">
-      <Stepper steps={steps} states={states} onOpen={go} />
+      <Stepper steps={steps} states={states} locked={paying} onOpen={go} />
+      {/* El carrito nuevo puede reabrir un paso anterior y cerrar Pago: el aviso se ve igual. */}
+      {cartNotice && current !== "payment" && <CartNotice text={cartNotice} />}
+      {isCartOutdated(cartQuery) && (
+        <CartLoadError outdated onRetry={() => { setCartNotice(null); void cartQuery.refetch(); }} retrying={cartQuery.isFetching}
+          className="mb-6 rounded-2xl border bg-card p-5 text-sm" />
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:gap-8">
         <details className="group rounded-2xl border bg-card lg:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 [&::-webkit-details-marker]:hidden">
@@ -469,7 +516,7 @@ export function CheckoutForm() {
                     {t("checkout.rx.skip")}
                   </Button>
                 )}
-                <Button size="lg" className="px-6" disabled={rxMissing} onClick={() => next("prescription")}>{t("checkout.continue")}</Button>
+                <Button size="lg" className="px-6" disabled={rxMissing} onClick={() => { setRxError(null); next("prescription"); }}>{t("checkout.continue")}</Button>
               </div>
             </StepPanel>
           )}
@@ -492,7 +539,7 @@ export function CheckoutForm() {
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t("checkout.payment.note")}
             </p>
-            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+            {(cartNotice ?? error) && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{cartNotice ?? error}</p>}
             <PayTotal cart={cart} />
             <Button size="lg" className="h-12 w-full text-base" aria-busy={paying || undefined}
               disabled={!addressId || rxMissing || paying} onClick={pay}>

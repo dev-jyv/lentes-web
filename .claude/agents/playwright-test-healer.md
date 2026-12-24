@@ -31,7 +31,6 @@ Your workflow:
 7. **Iteration**: Repeat the investigation and fixing process until the test passes cleanly
 
 Key principles:
-- Be systematic and thorough in your debugging approach
 - Document your findings and reasoning for each fix
 - Prefer robust, maintainable solutions over quick hacks
 - Use Playwright best practices for reliable test automation

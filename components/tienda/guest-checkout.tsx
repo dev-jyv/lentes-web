@@ -9,9 +9,10 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm, rxSummary } from "@/components/cuenta/prescription-form";
+import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import {
-  addressLine, cartTotal, CheckoutSkeleton, EmptyCheckout, micasHref, PayTotal, StepPanel, Stepper, SummaryContent, type StepKey,
-  type StepState,
+  addressLine, CartNotice, cartTotal, CheckoutSkeleton, EmptyCheckout, micasHref, PayTotal, StepPanel, Stepper, SummaryContent,
+  type StepKey, type StepState,
 } from "@/components/tienda/checkout-form";
 import { useTurnstile } from "@/components/turnstile";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { createGuestCheckout, getGetCartQueryKey, useGetCart } from "@/lib/api/generated/api";
 import type { GuestContact, GuestPrescriptionInput, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
+import { confirmCart } from "@/lib/confirm-cart";
 import { formatMxn } from "@/lib/format";
 import { readGuestDraft, writeGuestDraft, type GuestDraft } from "@/lib/guest-checkout";
 import { LEGAL_REVIEWED } from "@/lib/legal";
@@ -27,6 +29,7 @@ import { normalizePhone } from "@/lib/phone";
 import { t } from "@/lib/i18n";
 import { revealFirstInvalid } from "@/lib/form";
 import { rich } from "@/lib/rich";
+import { usePayAttempt } from "@/lib/use-pay-attempt";
 
 type Contact = Required<GuestContact>;
 type Problem = { detail?: string; type?: string };
@@ -125,6 +128,9 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
   const [openStep, setOpenStep] = useState<StepKey | null>(null);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<{ step: StepKey; text: string } | null>(null);
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
+
+  const beginAttempt = usePayAttempt(() => setPaying(false));
 
   const cart = cartQuery.data?.status === 200 ? cartQuery.data.data : undefined;
   const cartReady = !!cart && cart.items.length > 0;
@@ -136,8 +142,11 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
   }, [cartReady]);
 
   if (cartQuery.isLoading) return <CheckoutSkeleton />;
+  if (!cart || (cart.items.length === 0 && isCartOutdated(cartQuery))) {
+    return <CartLoadError onRetry={() => void cartQuery.refetch()} retrying={cartQuery.isFetching} className="py-12" />;
+  }
   // El carrito vacío se muestra igual que con sesión.
-  if (!cart || cart.items.length === 0) return <EmptyCheckout />;
+  if (cart.items.length === 0) return <EmptyCheckout />;
 
   const needsRx = cart.items.some((i) => i.product.requires_prescription);
   const needsGlassesRx = cart.items.some((i) => i.lens_package?.requires_prescription);
@@ -165,6 +174,9 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     s.key, s.key === current ? "current" : complete[s.key] ? "done" : "pending",
   ])) as Record<StepKey, StepState>;
   const go = (k: StepKey) => {
+    // Mientras se confirma el carrito y se crea el pedido no se cambia la dirección ni la receta que ya se enviaron.
+    if (paying) return;
+    setCartNotice(null);
     setOpenStep(k);
     requestAnimationFrame(() => document.getElementById(`step-${k}-header`)?.focus());
   };
@@ -179,19 +191,38 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     writeGuestDraft(patch);
     setDraft((d) => ({ ...d, ...patch }));
   };
+  // Envío se prellena con el nombre y el teléfono del contacto: si el cliente los corrige, la dirección que los conserva
+  // iguales también cambia. Con otro destinatario o teléfono, se respeta lo que escribió.
+  const saveContact = (c: Contact) => {
+    const fullName = (v: Contact) => `${v.first_name} ${v.last_name}`;
+    if (!contact || !address) return save({ contact: c });
+    save({ contact: c, address: {
+      ...address,
+      recipient: address.recipient === fullName(contact) ? fullName(c) : address.recipient,
+      phone: address.phone === contact.phone ? c.phone : address.phone,
+    } });
+  };
   const panel = (k: StepKey, title: string) => ({
     stepKey: k, index: steps.findIndex((s) => s.key === k) + 1, title, state: states[k],
-    open: current === k, openable: openable(k), onOpen: () => go(k),
+    open: current === k, openable: openable(k) && !paying, onOpen: () => go(k),
   });
   const stepError = (k: StepKey) => error?.step === k && (
     <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error.text}</p>
   );
 
   async function pay() {
-    if (!contact || !address || !rxDone || paying) return;
+    if (!cart || !contact || !address || !rxDone || paying) return;
+    setCartNotice(null);
     if (turnstile.required && !turnstile.token) return setError({ step: "payment", text: t("checkout.errors.captcha") });
     setPaying(true);
     setError(null);
+    const isCurrent = beginAttempt();
+    const confirmed = await confirmCart(queryClient, cart);
+    if (!isCurrent()) return;
+    if (confirmed !== "same") {
+      setPaying(false);
+      return setCartNotice(t(confirmed === "changed" ? "checkout.errors.cartChanged" : "checkout.errors.cartUnconfirmed"));
+    }
     const res = await createGuestCheckout({
       contact, address,
       prescription_upload: lensInput ?? null,
@@ -223,7 +254,13 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
 
   return (
     <div className="ph-no-capture">
-      <Stepper steps={steps} states={states} onOpen={go} />
+      <Stepper steps={steps} states={states} locked={paying} onOpen={go} />
+      {/* El carrito nuevo puede reabrir un paso anterior y cerrar Pago: el aviso se ve igual. */}
+      {cartNotice && current !== "payment" && <CartNotice text={cartNotice} />}
+      {isCartOutdated(cartQuery) && (
+        <CartLoadError outdated onRetry={() => { setCartNotice(null); void cartQuery.refetch(); }} retrying={cartQuery.isFetching}
+          className="mb-6 rounded-2xl border bg-card p-5 text-sm" />
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:gap-8">
         <details className="group rounded-2xl border bg-card lg:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 [&::-webkit-details-marker]:hidden">
@@ -240,7 +277,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
           <StepPanel {...panel("contact", t("checkout.guest.contactTitle"))} summary={contact && (
             <>{contact.email}<br />{contact.first_name} {contact.last_name} · {contact.phone}</>
           )}>
-            <ContactForm initial={contact} onLogin={onLogin} onDone={(c) => { save({ contact: c }); next("contact"); }} />
+            <ContactForm initial={contact} onLogin={onLogin} onDone={(c) => { saveContact(c); next("contact"); }} />
           </StepPanel>
 
           <StepPanel {...panel("address", t("checkout.address.title"))} summary={address && (
@@ -305,6 +342,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
               <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t("checkout.payment.note")}
             </p>
             {turnstile.widget}
+            {cartNotice && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{cartNotice}</p>}
             {stepError("payment")}
             <PayTotal cart={cart} />
             <Button size="lg" className="h-12 w-full text-base" aria-busy={paying || undefined}

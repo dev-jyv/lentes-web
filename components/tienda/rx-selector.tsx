@@ -14,9 +14,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  addCartItem, getGetCartQueryKey, getProductVariant, useGetProductVariant, type GetProductVariantQueryResult,
+  addCartItem, getCart, getGetCartQueryKey, getProductVariant, useGetProductVariant, type GetProductVariantQueryResult,
 } from "@/lib/api/generated/api";
-import type { GetProductVariantParams, Prescription, ProductDetail, ProductOptions } from "@/lib/api/generated/model";
+import type { Cart, GetProductVariantParams, Prescription, ProductDetail, ProductOptions } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
 import { useCatalog } from "@/components/catalog-provider";
 import { formatMxn } from "@/lib/format";
@@ -238,6 +238,9 @@ function EyeBlock({
   );
 }
 
+const lineId = (l: { variant_id: string; eye: string }) => `${l.variant_id}:${l.eye}`;
+const boxesInCart = (cart?: Cart) => new Map(cart?.items.map((i) => [lineId(i), i.quantity]));
+
 export function RxSelector({ product }: { product: ProductDetail }) {
   const o = product.options;
   const catalog = useCatalog();
@@ -283,8 +286,8 @@ export function RxSelector({ product }: { product: ProductDetail }) {
   const [boxesOs, setBoxesOs] = useState("1");
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Renglones ya agregados: al reintentar tras un fallo parcial no se duplica el primer ojo.
-  const added = useRef(new Set<string>());
+  // Cajas que había en el carrito antes de un intento que quedó a medias (por variante y ojo); null si no hay ninguno.
+  const before = useRef<Map<string, number> | null>(null);
 
   const [odEye, osEye, base, dia] = useWatch({ control, name: ["od", "os", "base_curve", "diameter"] });
   const odParams = completeParams(o, odEye, base, dia);
@@ -306,10 +309,13 @@ export function RxSelector({ product }: { product: ProductDetail }) {
       focusAndReveal(confirmRef.current);
       return setError(t("rx.selector.confirmRequired"));
     }
-    const [odRes, osRes] = await Promise.all([
+    // El mutator lanza si falla la red: sin el catch no habría ningún aviso.
+    const variants = await Promise.all([
       getProductVariant(product.slug, toParams(v.od, v.base_curve, v.diameter)!),
       getProductVariant(product.slug, toParams(v.os, v.base_curve, v.diameter)!),
-    ]);
+    ]).catch(() => null);
+    if (!variants) return setError(t("frames.addFailed"));
+    const [odRes, osRes] = variants;
     if (odRes.status !== 200 || osRes.status !== 200) {
       return setError(t("rx.selector.someUnavailable"));
     }
@@ -324,21 +330,36 @@ export function RxSelector({ product }: { product: ProductDetail }) {
     if (lines.some((l) => !l.on_demand && l.available < l.quantity)) {
       return setError(t("rx.selector.notEnoughStock"));
     }
-    const key = (l: (typeof lines)[number]) => `${l.variant_id}:${l.eye}:${l.quantity}`;
+    // La API suma las cajas de un renglón repetido. Tras un intento a medias (un ojo falló o no hubo respuesta) solo se manda
+    // lo que falta respecto al carrito real: el cliente pudo quitar renglones, y un POST sin respuesta pudo guardarse.
+    const read = await getCart().catch(() => null);
+    if (read?.status !== 200) return setError(t(before.current ? "rx.selector.addUnconfirmed" : "frames.addFailed"));
+    const now = boxesInCart(read.data);
+    // Si quitó cajas que ya tenía, el punto de partida baja con ellas.
+    const base = new Map([...now].map(([id, n]) => [id, Math.min(n, before.current?.get(id) ?? (before.current ? 0 : n))]));
+    // ¿Hay algo agregado, o que pudo agregarse, de este intento o de uno anterior?
+    let touched = before.current !== null;
+    before.current = base;
     for (const l of lines) {
-      if (added.current.has(key(l))) continue;
-      const res = await addCartItem({ variant_id: l.variant_id, eye: l.eye, quantity: l.quantity });
-      if (res.status !== 201) {
-        await queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+      const id = lineId(l);
+      const quantity = l.quantity - ((now.get(id) ?? 0) - (base.get(id) ?? 0));
+      if (quantity <= 0) continue;
+      const res = await addCartItem({ variant_id: l.variant_id, eye: l.eye, quantity }).catch(() => null);
+      if (res?.status !== 201) {
+        // Sin await: con la red caída la consulta reintenta varios segundos y el aviso tardaría en salir.
+        void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+        // Rechazo claro sin nada agregado: no quedó ningún intento a medias.
+        if (res && !touched) before.current = null;
+        // Sin respuesta no se sabe si la API lo agregó.
+        if (!res) return setError(t("rx.selector.addUnconfirmed"));
         return setError(
-          l.eye === "left" && added.current.has(key(lines[0]))
-            ? t("rx.selector.partialAdded")
+          l.eye === "left" ? t("rx.selector.partialAdded")
             : res.status === 409 ? t("rx.selector.notEnoughStock") : t("frames.addFailed"),
         );
       }
-      added.current.add(key(l));
+      touched = true;
     }
-    added.current.clear();
+    before.current = null;
     await queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
     track("add_to_cart", {
       slug: product.slug, name: product.name, boxes_od: lines[0].quantity, boxes_os: lines[1].quantity,

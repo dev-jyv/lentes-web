@@ -22,7 +22,9 @@ import { createClient } from "@/lib/supabase/client";
 import { t } from "@/lib/i18n";
 import { normalizePhone } from "@/lib/phone";
 import { rich } from "@/lib/rich";
+import { useHydrated } from "@/lib/use-hydrated";
 
+// Todos los formularios llevan method="post": si se envían antes de hidratar, la contraseña o el correo no acaban en la URL.
 const email = z.string().email(t("validation.invalidEmail"));
 const password = z.string().min(8, t("validation.minPassword"));
 
@@ -119,6 +121,7 @@ export function LoginForm({ next, onSuccess }: { next?: string; onSuccess?: () =
   const router = useRouter();
   const id = useId();
   const target = safeNext(next);
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const turnstile = useTurnstile();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
@@ -126,7 +129,7 @@ export function LoginForm({ next, onSuccess }: { next?: string; onSuccess?: () =
   });
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit(async (v) => {
+    <form method="post" className="space-y-4" onSubmit={handleSubmit(async (v) => {
       setError(null);
       if (turnstile.required && !turnstile.token) return setError(t("auth.completeCaptcha"));
       const { error } = await createClient().auth.signInWithPassword({
@@ -150,7 +153,7 @@ export function LoginForm({ next, onSuccess }: { next?: string; onSuccess?: () =
       </div>
       {turnstile.widget}
       <Notice error={error} />
-      <Button type="submit" className={authButton} disabled={isSubmitting}>{t("auth.login.title")}</Button>
+      <Button type="submit" className={authButton} disabled={!hydrated || isSubmitting}>{t("auth.login.title")}</Button>
       <p className="text-center text-sm text-muted-foreground">
         {rich(t("auth.noAccount"), { link: (c) => (
           <Link href={next ? `/registro?next=${encodeURIComponent(target)}` : "/registro"} className="font-semibold text-primary hover:underline">{c}</Link>
@@ -192,6 +195,7 @@ export function RegisterForm({ next }: { next?: string }) {
   const id = useId();
   // Destino tras confirmar el correo; sin `next` se conserva el de antes (/cuenta).
   const afterConfirm = safeNext(next);
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const turnstile = useTurnstile();
@@ -219,7 +223,7 @@ export function RegisterForm({ next }: { next?: string }) {
         <p className="text-xs text-muted-foreground">{rich(t("auth.register.googleLegalNote"), legalLinks)}</p>
       )}
       <Divider>{t("auth.register.orEmail")}</Divider>
-      <form className="space-y-4" onSubmit={handleSubmit(async ({ full_name, phone, marketing_opt_in, ...v }) => {
+      <form method="post" className="space-y-4" onSubmit={handleSubmit(async ({ full_name, phone, marketing_opt_in, ...v }) => {
         if (done) return;
         setError(null);
         if (turnstile.required && !turnstile.token) return setError(t("auth.completeCaptcha"));
@@ -263,7 +267,7 @@ export function RegisterForm({ next }: { next?: string }) {
         )}
         {turnstile.widget}
         <Notice error={error} />
-        <Button type="submit" className={authButton} disabled={isSubmitting || done}>{t("auth.register.title")}</Button>
+        <Button type="submit" className={authButton} disabled={!hydrated || isSubmitting || done}>{t("auth.register.title")}</Button>
         {LEGAL_REVIEWED && (
           <p className="text-xs text-muted-foreground">{rich(t("auth.register.legalNote"), legalLinks)}</p>
         )}
@@ -288,6 +292,7 @@ export function RegisterForm({ next }: { next?: string }) {
 
 export function RecoverForm() {
   const [info, setInfo] = useState<string | null>(null);
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const turnstile = useTurnstile();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
@@ -295,7 +300,7 @@ export function RecoverForm() {
   });
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit(async ({ email }) => {
+    <form method="post" className="space-y-4" onSubmit={handleSubmit(async ({ email }) => {
       setError(null);
       setInfo(null);
       if (turnstile.required && !turnstile.token) return setError(t("auth.completeCaptcha"));
@@ -312,20 +317,21 @@ export function RecoverForm() {
         error={errors.email?.message} reg={register("email")} />
       {turnstile.widget}
       <Notice error={error} info={info} />
-      <Button type="submit" className={authButton} disabled={isSubmitting}>{t("auth.recover.send")}</Button>
+      <Button type="submit" className={authButton} disabled={!hydrated || isSubmitting}>{t("auth.recover.send")}</Button>
     </form>
   );
 }
 
 export function NewPasswordForm() {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(z.object({ password })),
   });
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit(async (v) => {
+    <form method="post" className="space-y-4" onSubmit={handleSubmit(async (v) => {
       const { error } = await createClient().auth.updateUser(v);
       if (error) return setError(t("auth.newPassword.failed"));
       router.replace("/cuenta");
@@ -333,7 +339,7 @@ export function NewPasswordForm() {
       <FloatingField id="password" label={t("auth.newPassword.title")} type="password" autoComplete="new-password"
         error={errors.password?.message} hint={t("validation.minPassword")} reg={register("password")} />
       <Notice error={error} />
-      <Button type="submit" className={authButton} disabled={isSubmitting}>{t("common.save")}</Button>
+      <Button type="submit" className={authButton} disabled={!hydrated || isSubmitting}>{t("common.save")}</Button>
     </form>
   );
 }

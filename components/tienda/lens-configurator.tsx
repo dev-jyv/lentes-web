@@ -220,12 +220,16 @@ export function LensConfigurator({ product, packages, variant, onRestoreVariant 
     const res = await addCartItem({
       variant_id: variant.id, eye: "both", quantity: 1, lens_package_id: pack.id, lens_treatment_id: treatment?.id ?? null,
     }).catch(() => null);
-    await queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+    const refreshed = queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+    // Con la red caída la consulta reintenta varios segundos: solo se espera si el armazón se agregó.
+    if (res?.status === 201) await refreshed;
     setAdding(false);
-    if (res?.status !== 201) {
+    // Sin respuesta no se sabe si la API lo agregó, y repetir el POST sumaría otro par.
+    if (!res) return setError(t("rx.selector.addUnconfirmed"));
+    if (res.status !== 201) {
       // 400 (combinación inválida) y 409 (existencias) traen `detail` en español apto para el cliente.
-      const detail = (res?.data as { detail?: string } | undefined)?.detail;
-      return setError((res?.status === 400 || res?.status === 409) && detail ? detail : t("frames.addFailed"));
+      const detail = (res.data as { detail?: string } | undefined)?.detail;
+      return setError((res.status === 400 || res.status === 409) && detail ? detail : t("frames.addFailed"));
     }
     track("add_to_cart", {
       slug: product.slug, name: product.name, category: "frame", lens_package: pack.slug, lens_treatment: treatment?.slug ?? null,
