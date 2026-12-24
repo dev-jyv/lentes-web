@@ -5,7 +5,7 @@ import { ProductCard } from "@/components/tienda/product-card";
 import { listBrands, listProducts } from "@/lib/api/generated/api";
 import { LensType, Replacement } from "@/lib/api/generated/model";
 import { pickKey } from "@/lib/format";
-import { loadCatalog } from "@/lib/storefront";
+import { foundOrThrow, loadCatalog } from "@/lib/storefront";
 import { t } from "@/lib/i18n";
 
 type Props = {
@@ -14,8 +14,7 @@ type Props = {
 };
 
 async function getBrand(slug: string) {
-  const res = await listBrands();
-  return res.status === 200 ? res.data.items.find((b) => b.slug === slug) : undefined;
+  return foundOrThrow(await listBrands())?.items.find((b) => b.slug === slug);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -51,8 +50,8 @@ export default async function BrandPage({ params, searchParams }: Props) {
       replacement: filters.replacement,
     }),
   ]);
-  const frameItems = frames.status === 200 ? frames.data.items : [];
-  const lensItems = lenses.status === 200 ? lenses.data.items : [];
+  const frameItems = foundOrThrow(frames)?.items ?? [];
+  const lensItems = foundOrThrow(lenses)?.items ?? [];
   const filtering = Boolean(filters.lens_type || filters.replacement);
 
   return (
