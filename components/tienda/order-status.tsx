@@ -9,6 +9,7 @@ import { useGetOrder, type getOrderResponse } from "@/lib/api/generated/api";
 import { useCatalog } from "@/components/catalog-provider";
 import { formatMxn } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { isFirstLoad } from "@/lib/keep-last-ok";
 import { orderFolio } from "@/lib/order";
 
 const FINAL = ["paid", "preparing", "shipped", "delivered", "cancelled", "refunded"];
@@ -34,7 +35,7 @@ export function OrderStatus({ orderId }: { orderId: string }) {
   // Primera vez que esta página vio vencido el pedido (por id: si cambia el pedido de la URL, la cuenta empieza de nuevo).
   const expiredSeen = useRef<{ id: string; at: number } | null>(null);
   const errorSince = useRef<{ id: string; at: number } | null>(null);
-  const { data, isLoading } = useGetOrder(orderId, {
+  const orderQuery = useGetOrder(orderId, {
     query: {
       refetchInterval: (q) => {
         const d = q.state.data;
@@ -68,7 +69,9 @@ export function OrderStatus({ orderId }: { orderId: string }) {
     },
   });
 
-  if (isLoading) return <p className="text-muted-foreground">{t("orderStatus.checking")}</p>;
+  const { data } = orderQuery;
+  // Con la red caída, el aviso de no volver a pagar se queda a la vista durante los reintentos.
+  if (isFirstLoad(orderQuery)) return <p className="text-muted-foreground">{t("orderStatus.checking")}</p>;
   if (isGone(data?.status)) return <h1 className="text-2xl font-semibold">{t("orderStatus.notFound")}</h1>;
   // Error pasajero sin ninguna respuesta buena: el pedido existe y pudo cobrarse, así que no se dice que no existe y se pide
   // no volver a pagar mientras se sigue consultando.

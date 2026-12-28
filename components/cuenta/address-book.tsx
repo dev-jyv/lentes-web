@@ -12,15 +12,16 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddressForm } from "@/components/cuenta/address-form";
-import { deleteAddress, getListAddressesQueryKey, updateAddress, useListAddresses } from "@/lib/api/generated/api";
+import { deleteAddress, getListAddressesQueryKey, updateAddress } from "@/lib/api/generated/api";
 import type { Address } from "@/lib/api/generated/model";
 import { t } from "@/lib/i18n";
+import { isFirstLoad, useAddresses } from "@/lib/keep-last-ok";
 
 const detail = (res: { data?: unknown }) => (res.data as { detail?: string } | undefined)?.detail;
 
 export function AddressBook() {
   const queryClient = useQueryClient();
-  const query = useListAddresses();
+  const query = useAddresses();
   // null: cerrado; "new": alta; Address: edición.
   const [editing, setEditing] = useState<Address | "new" | null>(null);
   const [deleting, setDeleting] = useState<Address | null>(null);
@@ -60,12 +61,12 @@ export function AddressBook() {
         {items.length > 0 && addButton}
       </div>
 
-      {query.isLoading ? (
+      {isFirstLoad(query) ? (
         <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-44 rounded-2xl" /><Skeleton className="h-44 rounded-2xl" /></div>
-      ) : query.isError || (query.data && query.data.status !== 200) ? (
+      ) : query.isError || query.data?.status !== 200 ? (
         <div className="space-y-2 text-sm">
           <p className="text-destructive">{t("account.loadFailed")}</p>
-          <Button variant="outline" onClick={() => void query.refetch()}>{t("common.retry")}</Button>
+          <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? t("common.loading") : t("common.retry")}</Button>
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed px-6 py-12 text-center">

@@ -11,13 +11,14 @@ import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-err
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  getGetCartQueryKey, useDeleteCartItem, useGetCart, useUpdateCartItem,
+  getGetCartQueryKey, useDeleteCartItem, useUpdateCartItem,
 } from "@/lib/api/generated/api";
 import type { Cart, CartItem } from "@/lib/api/generated/model";
 import { useCatalog } from "@/components/catalog-provider";
 import { formatMxn, productHref } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { imageSrc } from "@/lib/images";
+import { isFirstLoad, useCart } from "@/lib/keep-last-ok";
 import { rich } from "@/lib/rich";
 
 const eyeLabel = { right: t("cart.rightEye"), left: t("cart.leftEye"), both: t("cart.bothEyes") } as const;
@@ -210,7 +211,8 @@ function CartSummary({ cart }: { cart: Cart }) {
 
 export function CartView({ variant = "page" }: { variant?: Variant }) {
   const queryClient = useQueryClient();
-  const { data, isLoading, isFetching, isError, isPaused, isStale, failureCount, refetch } = useGetCart();
+  const cartQuery = useCart();
+  const { data, isFetching, isError, isPaused, isStale, failureCount, refetch } = cartQuery;
   // 200 trae el carrito actualizado; ante 409 (sin existencias) u otro error se vuelve a consultar.
   // No se espera esa consulta: sin conexión queda en pausa y dejaría el carrito bloqueado.
   const onSuccess = (res: { status: number }) => {
@@ -261,7 +263,7 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
   }
 
   const drawer = variant === "drawer";
-  if (isLoading) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
+  if (isFirstLoad(cartQuery)) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
   const outdated = isCartOutdated({ isError, isPaused, isFetching, failureCount });
   if (data?.status !== 200 || (outdated && data.data.items.length === 0)) {
     return <CartLoadError onRetry={() => void refetch()} retrying={isFetching} className={drawer ? "px-5 py-12" : "py-10"} />;

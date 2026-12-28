@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { Check, ChevronDown, Lock, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddressForm } from "@/components/cuenta/address-form";
@@ -12,7 +13,7 @@ import { PrescriptionForm } from "@/components/cuenta/prescription-form";
 import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import { FrameDetails, hasMicas, LensDetails, LineImage } from "@/components/tienda/cart-view";
 import {
-  createCheckout, getGetCartQueryKey, useGetCart, useListAddresses, useListPrescriptions,
+  createCheckout, getGetCartQueryKey,
 } from "@/lib/api/generated/api";
 import type { Address, Cart, CartItem, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
@@ -21,6 +22,7 @@ import { formatLeadTime, formatMxn, productHref } from "@/lib/format";
 import { imageSrc } from "@/lib/images";
 import { hasRxValues, isUsable, rxName, rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
+import { isFirstLoad, useAddresses, useCart, usePrescriptions } from "@/lib/keep-last-ok";
 import { rich } from "@/lib/rich";
 import { usePayAttempt } from "@/lib/use-pay-attempt";
 
@@ -277,6 +279,17 @@ export function CartNotice({ text }: { text: string }) {
   );
 }
 
+function ListLoadError({ text, query }: { text: string; query: { isFetching: boolean; refetch: () => unknown } }) {
+  return (
+    <div className="space-y-3 text-sm">
+      <p role="alert" className="text-destructive">{text}</p>
+      <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
+        {query.isFetching ? t("common.loading") : t("common.retry")}
+      </Button>
+    </div>
+  );
+}
+
 export function EmptyCheckout() {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-2xl border bg-card px-6 py-12 text-center">
@@ -292,15 +305,16 @@ export function EmptyCheckout() {
 
 export function CheckoutForm() {
   const queryClient = useQueryClient();
-  const cartQuery = useGetCart();
-  const addressesQuery = useListAddresses();
-  const rxQuery = useListPrescriptions();
+  const cartQuery = useCart();
+  const addressesQuery = useAddresses();
+  const rxQuery = usePrescriptions();
   const started = useRef(false);
   // Receta de lentes de contacto: un id, "none" ("Continuar sin receta") o null mientras el cliente no decide.
   const [pickedRx, setPickedRx] = useState<string | null>(null);
   const [pickedGlassesRx, setPickedGlassesRx] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [saved, setSaved] = useState<{ address: Address; at: number }[]>([]);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rxError, setRxError] = useState<string | null>(null);
@@ -317,7 +331,7 @@ export function CheckoutForm() {
     }
   }, [cartReady]);
 
-  if (cartQuery.isLoading || addressesQuery.isLoading || rxQuery.isLoading) return <CheckoutSkeleton />;
+  if (isFirstLoad(cartQuery) || isFirstLoad(addressesQuery) || isFirstLoad(rxQuery)) return <CheckoutSkeleton />;
   if (cartQuery.data?.status !== 200 || (cartQuery.data.data.items.length === 0 && isCartOutdated(cartQuery))) {
     // La misma falla suele tirar direcciones y recetas: se releen también.
     const retry = () => {
@@ -328,11 +342,19 @@ export function CheckoutForm() {
     return <CartLoadError onRetry={retry} retrying={cartQuery.isFetching} className="py-12" />;
   }
   const cart = cartQuery.data.data;
-  const addresses = addressesQuery.data?.status === 200 ? addressesQuery.data.data.items : [];
+  // Sin una lista leída no se sabe si el cliente tiene direcciones: ofrecer el formulario como si no tuviera cambiaría su
+  // dirección predeterminada por la nueva.
+  const addressesLoaded = addressesQuery.data?.status === 200;
+  const listed = addressesQuery.data?.status === 200 ? addressesQuery.data.data.items : [];
+  // Si la relectura tras guardar una dirección falla o queda en pausa sin conexión, la lista anterior no la trae: se agrega
+  // hasta que llegue una lista leída después de guardarla.
+  const unlisted = saved.filter((s) => s.at >= addressesQuery.dataUpdatedAt && !listed.some((a) => a.id === s.address.id));
+  const addresses = [...listed, ...unlisted.map((s) => s.address)];
   if (cart.items.length === 0) return <EmptyCheckout />;
 
   const needsRx = cart.items.some((i) => i.product.requires_prescription);
   const needsGlassesRx = cart.items.some((i) => i.lens_package?.requires_prescription);
+  const rxLoaded = rxQuery.data?.status === 200;
   const usable = (rxQuery.data?.status === 200 ? rxQuery.data.data.items : []).filter(isUsable);
   // Una receta de armazones y una de lentes de contacto no son intercambiables. Para micas solo sirven las que traen la
   // esfera de cada ojo y la distancia pupilar (SPEC 29).
@@ -395,7 +417,7 @@ export function CheckoutForm() {
     setPaying(true);
     setError(null);
     setCartNotice(null);
-    const isCurrent = beginAttempt();
+    const { isCurrent, isLatest } = beginAttempt();
     const confirmed = await confirmCart(queryClient, cart);
     if (!isCurrent()) return;
     if (confirmed !== "same") {
@@ -406,6 +428,14 @@ export function CheckoutForm() {
     const res = await createCheckout({
       address_id: addressId, prescription_id: prescriptionId ?? null, glasses_prescription_id: glassesPrescriptionId ?? null,
     }).catch(() => null);
+    // Salió del checkout, o su sesión cambió, mientras se creaba el pedido: no se le lleva a pagar. El pedido queda sin pagar y
+    // el siguiente intento lo reemplaza.
+    if (!isCurrent()) {
+      if (res?.status !== 201) void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+      // Si ya está pagando otra vez, el aviso del intento anterior lo confundiría.
+      else if (isLatest()) toast(t("checkout.errors.leftBeforePaying"));
+      return;
+    }
     if (res?.status !== 201) {
       setPaying(false);
       const text = checkoutMessage(res?.status, (res?.data as { detail?: string } | undefined)?.detail);
@@ -455,7 +485,9 @@ export function CheckoutForm() {
 
         <div className="space-y-3">
           <StepPanel {...panel("address")} summary={address && <><strong className="text-foreground">{address.recipient}</strong> · {addressLine(address)}</>}>
-            {addresses.length > 0 && !adding ? (
+            {!addressesLoaded ? (
+              <ListLoadError text={t("checkout.address.loadFailed")} query={addressesQuery} />
+            ) : addresses.length > 0 && !adding ? (
               <>
                 <fieldset>
                   <legend className="sr-only">{t("checkout.address.title")}</legend>
@@ -482,7 +514,7 @@ export function CheckoutForm() {
                 // Con direcciones guardadas, la nueva solo pasa a ser la predeterminada si el cliente lo marca.
                 showDefault={addresses.length > 0}
                 onCancel={addresses.length > 0 ? () => setAdding(false) : undefined}
-                onSaved={(a) => { setPicked(a.id); setAdding(false); next("address"); }}
+                onSaved={(a) => { setSaved((list) => [...list, { address: a, at: Date.now() }]); setPicked(a.id); setAdding(false); next("address"); }}
               />
             )}
           </StepPanel>
@@ -490,18 +522,21 @@ export function CheckoutForm() {
           {(needsRx || needsGlassesRx) && (
             <StepPanel {...panel("prescription")} summary={rxSummaryLine}>
               {rxError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{rxError}</p>}
-              {needsRx && (
+              {/* Sin la lista leída no se dice que no hay recetas ni se pide capturar una que quizá ya está guardada.
+                  Con una lista anterior, puede faltar la que se acaba de guardar. */}
+              {(!rxLoaded || rxQuery.isError) && <ListLoadError text={t("checkout.rx.loadFailed")} query={rxQuery} />}
+              {rxLoaded && needsRx && (
                 <RxGroup
                   title={t("checkout.rx.lensesTitleOptional")} name="rx" kind="contact_lens"
                   intro={t("checkout.rx.lensesIntro")}
                   items={prescriptions} value={prescriptionId} onPick={(id) => { setRxError(null); setPickedRx(id); setOpenStep("prescription"); }}
                 />
               )}
-              {needsGlassesRx && (
+              {rxLoaded && needsGlassesRx && (
                 <RxGroup
                   title={t("checkout.rx.framesTitle")} name="glasses-rx" kind="glasses" requireGraduation
                   intro={t("checkout.rx.framesIntro")}
-                  notice={glassesPrescriptions.length === 0 && (
+                  notice={glassesPrescriptions.length === 0 && !(rxQuery.isError && glassesPrescriptionId) && (
                     <p className="rounded-xl border border-dashed p-4 text-sm">
                       {rich(t("checkout.rx.framesMissing"), { link: (c) => <Link href={micasHref(cart.items)} className="font-medium text-blue underline">{c}</Link> })}
                     </p>
