@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useListPrescriptions } from "@/lib/api/generated/api";
 import type { Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { env } from "@/lib/env";
 import { t } from "@/lib/i18n";
+import { usePrescriptions } from "@/lib/keep-last-ok";
 import { hasRxValues, isUsable, rxDate } from "@/lib/prescription";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,7 +17,7 @@ export function useSavedPrescriptions(kind: PrescriptionKind) {
     const { data } = createClient().auth.onAuthStateChange((_e, s) => setSignedIn(!!s));
     return () => data.subscription.unsubscribe();
   }, []);
-  const query = useListPrescriptions({ query: { enabled: signedIn } });
+  const query = usePrescriptions({ enabled: signedIn });
   const items = signedIn && query.data?.status === 200 ? query.data.data.items : [];
   return items
     .filter((r) => (r.kind ?? "contact_lens") === kind && isUsable(r) && hasRxValues(r))

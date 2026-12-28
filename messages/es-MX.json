@@ -284,6 +284,7 @@
       "referencesHint": "Entre calles, color de fachada, portón…",
       "phone": "Teléfono (10 dígitos)",
       "saveFailed": "No pudimos guardar la dirección.",
+      "loadFailed": "No pudimos cargar tus direcciones. Intenta de nuevo.",
       "save": "Guardar dirección",
       "title": "Dirección de envío",
       "addAnother": "Agregar otra dirección",
@@ -298,6 +299,7 @@
       "paymentsDown": "Los pagos no están disponibles por ahora. Intenta más tarde.",
       "generic": "No pudimos iniciar el pago. Intenta de nuevo.",
       "cartChanged": "Tu carrito cambió. Revisa el resumen y vuelve a pagar.",
+      "leftBeforePaying": "No terminaste de pagar tu pedido y no se hizo ningún cobro.",
       "cartUnconfirmed": "No pudimos confirmar tu carrito y no iniciamos el pago. Intenta de nuevo.",
       "micas": "Tus micas requieren la graduación de cada ojo y la distancia pupilar."
     },
@@ -310,6 +312,7 @@
       "lensesIntro": "Surtiremos la graduación que elegiste en cada lente. Si quieres, adjunta tu receta para que un optometrista la revise.",
       "framesIntro": "Tus micas se fabrican con la graduación de cada ojo y tu distancia pupilar.",
       "framesMissing": "Tus micas necesitan la graduación de cada ojo y la distancia pupilar. Captúrala aquí o <link>vuelve a configurar tus micas</link>.",
+      "loadFailed": "No pudimos cargar tus recetas. Intenta de nuevo.",
       "addNew": "Agregar una receta nueva",
       "cancelNew": "Cancelar",
       "skip": "Continuar sin receta",

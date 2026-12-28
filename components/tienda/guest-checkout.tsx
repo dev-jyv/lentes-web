@@ -6,6 +6,7 @@ import { ChevronDown, FileCheck2, Lock } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { AddressForm } from "@/components/cuenta/address-form";
 import { PrescriptionForm, rxSummary } from "@/components/cuenta/prescription-form";
@@ -18,12 +19,13 @@ import { useTurnstile } from "@/components/turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createGuestCheckout, getGetCartQueryKey, useGetCart } from "@/lib/api/generated/api";
+import { createGuestCheckout, getGetCartQueryKey } from "@/lib/api/generated/api";
 import type { GuestContact, GuestPrescriptionInput, Prescription, PrescriptionKind } from "@/lib/api/generated/model";
 import { track } from "@/lib/analytics";
 import { confirmCart } from "@/lib/confirm-cart";
 import { formatMxn } from "@/lib/format";
 import { readGuestDraft, writeGuestDraft, type GuestDraft } from "@/lib/guest-checkout";
+import { isFirstLoad, useCart } from "@/lib/keep-last-ok";
 import { LEGAL_REVIEWED } from "@/lib/legal";
 import { normalizePhone } from "@/lib/phone";
 import { t } from "@/lib/i18n";
@@ -118,7 +120,7 @@ function GuestRx({ title, intro, notice, kind, requireGraduation = false, value,
 // Checkout sin cuenta (SPEC 25): Identificación → Envío → Receta (si aplica) → Pago, en el mismo acordeón de SPEC 19.
 export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
   const queryClient = useQueryClient();
-  const cartQuery = useGetCart();
+  const cartQuery = useCart();
   const turnstile = useTurnstile();
   const started = useRef(false);
   // El borrador de la pestaña se lee una vez: este componente solo se monta en el navegador.
@@ -141,7 +143,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     }
   }, [cartReady]);
 
-  if (cartQuery.isLoading) return <CheckoutSkeleton />;
+  if (isFirstLoad(cartQuery)) return <CheckoutSkeleton />;
   if (!cart || (cart.items.length === 0 && isCartOutdated(cartQuery))) {
     return <CartLoadError onRetry={() => void cartQuery.refetch()} retrying={cartQuery.isFetching} className="py-12" />;
   }
@@ -216,7 +218,7 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
     if (turnstile.required && !turnstile.token) return setError({ step: "payment", text: t("checkout.errors.captcha") });
     setPaying(true);
     setError(null);
-    const isCurrent = beginAttempt();
+    const { isCurrent, isLatest } = beginAttempt();
     const confirmed = await confirmCart(queryClient, cart);
     if (!isCurrent()) return;
     if (confirmed !== "same") {
@@ -230,6 +232,14 @@ export function GuestCheckout({ onLogin }: { onLogin: () => void }) {
       captcha_token: turnstile.token ?? "",
     }).catch(() => null);
     turnstile.reset();
+    // Salió del checkout, o su sesión cambió, mientras se creaba el pedido: no se le lleva a pagar. El pedido queda sin pagar y
+    // el siguiente intento lo reemplaza.
+    if (!isCurrent()) {
+      if (res?.status !== 201) void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+      // Si ya está pagando otra vez, el aviso del intento anterior lo confundiría.
+      else if (isLatest()) toast(t("checkout.errors.leftBeforePaying"));
+      return;
+    }
     if (res?.status === 201) {
       writeGuestDraft({ order: { id: res.data.order_id, token: res.data.order_token } });
       // El pago ocurre en Mercado Pago; regresa a /pedido/[id] con el enlace privado.
