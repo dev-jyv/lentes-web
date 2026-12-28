@@ -34,6 +34,8 @@ test.describe("Compra de lentes de contacto con receta", () => {
     test.skip(await esferaOd.isDisabled(), "Lente agotado");
     await esferaOd.click();
     const opciones = page.getByRole("option");
+    // count() no espera: sin esto la prueba se omitía si la lista aún no se pintaba.
+    await expect(opciones.first()).toBeVisible();
     test.skip((await opciones.count()) < 2, "El lente tiene una sola esfera");
     const esfOd = (await opciones.nth(0).innerText()).trim();
     await opciones.nth(0).click();

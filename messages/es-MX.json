@@ -200,9 +200,14 @@
       "baseCurve": "CB {{value}}",
       "diameter": "Diám {{value}}"
     },
-    "framePlusLenses": "Armazón {{frame}} + micas {{lenses}}",
+    "framePlusLenses": "Armazón {{frame}} + {{lenses}}",
+    "frameOnlyPrice": "Armazón {{frame}}, sin micas",
+    "lensesPrice": "micas {{lenses}}",
+    "lensesIncluded": "micas incluidas",
     "changeFrameOptions": "Cambiar color o micas",
     "empty": "Tu carrito está vacío.",
+    "loadFailed": "No pudimos cargar tu carrito. Intenta de nuevo.",
+    "refreshFailed": "No pudimos actualizar tu carrito. Puede que falten cambios recientes.",
     "frameUnavailable": "Este armazón, sus micas o su tratamiento ya no están disponibles: quítalo y elige de nuevo.",
     "onlyLeft": "Solo quedan {{count}} en existencia.",
     "onDemand": "Bajo pedido: la entrega puede tardar más.",
@@ -219,7 +224,7 @@
     "shippingNote": "Envío e impuestos se confirman en el pago.",
     "legalNote": "Al realizar tu pago aceptas los <terms>Términos y condiciones</terms> y el <privacy>Aviso de privacidad</privacy> de {{brand}}.",
     "continue": "Continuar al pago",
-    "framePlusLensesAndTreatment": "Armazón {{frame}} + micas {{lenses}} + {{treatment}} {{price}}"
+    "framePlusLensesAndTreatment": "Armazón {{frame}} + {{lenses}} + {{treatment}} {{price}}"
   },
   "checkout": {
     "metaTitle": "Checkout",
@@ -279,6 +284,7 @@
       "referencesHint": "Entre calles, color de fachada, portón…",
       "phone": "Teléfono (10 dígitos)",
       "saveFailed": "No pudimos guardar la dirección.",
+      "loadFailed": "No pudimos cargar tus direcciones. Intenta de nuevo.",
       "save": "Guardar dirección",
       "title": "Dirección de envío",
       "addAnother": "Agregar otra dirección",
@@ -292,6 +298,9 @@
       "notFound": "No encontramos la dirección o la receta. Revísalas e intenta de nuevo.",
       "paymentsDown": "Los pagos no están disponibles por ahora. Intenta más tarde.",
       "generic": "No pudimos iniciar el pago. Intenta de nuevo.",
+      "cartChanged": "Tu carrito cambió. Revisa el resumen y vuelve a pagar.",
+      "leftBeforePaying": "No terminaste de pagar tu pedido y no se hizo ningún cobro.",
+      "cartUnconfirmed": "No pudimos confirmar tu carrito y no iniciamos el pago. Intenta de nuevo.",
       "micas": "Tus micas requieren la graduación de cada ojo y la distancia pupilar."
     },
     "rx": {
@@ -303,6 +312,7 @@
       "lensesIntro": "Surtiremos la graduación que elegiste en cada lente. Si quieres, adjunta tu receta para que un optometrista la revise.",
       "framesIntro": "Tus micas se fabrican con la graduación de cada ojo y tu distancia pupilar.",
       "framesMissing": "Tus micas necesitan la graduación de cada ojo y la distancia pupilar. Captúrala aquí o <link>vuelve a configurar tus micas</link>.",
+      "loadFailed": "No pudimos cargar tus recetas. Intenta de nuevo.",
       "addNew": "Agregar una receta nueva",
       "cancelNew": "Cancelar",
       "skip": "Continuar sin receta",
@@ -312,10 +322,14 @@
     },
     "summary": "Resumen",
     "priceNote": "Confirmamos precios y existencias al pagar; el total final puede variar por envío.",
+    "priceNoteWithShipping": "Confirmamos precios, existencias y envío al pagar.",
+    "shipping": "Envío",
+    "shippingFree": "Gratis",
+    "total": "Total",
     "redirecting": "Redirigiendo…",
     "pay": "Pagar con Mercado Pago",
     "emptyCart": "Tu carrito está vacío.",
-    "leadTime": "Tus armazones con micas se entregan en {{time}}.",
+    "leadTime": "Tus armazones se entregan en {{time}}.",
     "customLenses": "Las micas se fabrican a medida: consulta la <link>política de cambios y devoluciones</link>.",
     "continue": "Continuar",
     "change": "Cambiar",
@@ -387,6 +401,7 @@
     "viewMore": "Ver más",
     "choose": "Elegir",
     "close": "Cerrar",
+    "notifications": "Notificaciones",
     "home": "Inicio",
     "breadcrumbs": "Ruta de navegación",
     "skipToContent": "Saltar al contenido"
@@ -589,8 +604,9 @@
     "invalidEmail": "Correo no válido",
     "minPassword": "Mínimo 8 caracteres",
     "required": "Requerido",
-    "powerStep": "Número en pasos de 0.25",
     "quarterSteps": "Pasos de 0.25",
+    "number": "Escribe un número, p. ej. -2.50",
+    "powerRange": "Entre -20.00 y +20.00",
     "axisRange": "0 a 180",
     "pdRange": "Entre 40.0 y 80.0 mm",
     "expiresAfterIssue": "Debe ser posterior a la fecha de emisión",
@@ -699,6 +715,10 @@
       "rightEye": "Ojo derecho (OD)",
       "leftEye": "Ojo izquierdo (OI)",
       "sphere": "Poder (esfera)",
+      "spherePlaceholder": "Ej. -2.50",
+      "pdPlaceholder": "Ej. 63.5",
+      "chooseFile": "Elegir archivo",
+      "noFile": "Ningún archivo elegido",
       "cylinder": "Cilindro",
       "axis": "Eje (Axis)",
       "addition": "Adición",
@@ -768,7 +788,8 @@
       "specs": "Curva base {{baseCurves}} · Diámetro {{diameters}} mm",
       "boxes": "Cajas",
       "subtotal": "Subtotal",
-      "partialAdded": "Agregamos el ojo derecho, pero no pudimos agregar el ojo izquierdo. Intenta de nuevo."
+      "partialAdded": "Agregamos el ojo derecho, pero no pudimos agregar el ojo izquierdo. Intenta de nuevo.",
+      "addUnconfirmed": "No pudimos confirmar si se agregó al carrito. Revisa tu carrito antes de intentar de nuevo."
     }
   },
   "carousel": {
@@ -804,6 +825,7 @@
   "orderStatus": {
     "checking": "Consultando tu pedido…",
     "notFound": "No encontramos este pedido.",
+    "unavailable": "No pudimos consultar tu pedido. Lo seguimos intentando.",
     "thanks": "¡Gracias por tu compra!",
     "cancelled": "Este pedido se canceló",
     "expired": "El tiempo para pagar este pedido terminó",
@@ -811,8 +833,10 @@
     "confirming": "Confirmando tu pago…",
     "order": "Pedido",
     "delayNote": "Esto puede tardar unos minutos en reflejarse.",
+    "noRepayNote": "Si ya pagaste, no vuelvas a pagar: revisa antes el estado de este pedido.",
     "keepShopping": "Seguir comprando",
     "backToCart": "Volver al carrito",
+    "viewOrder": "Ver el pedido",
     "unitPrice": "{{quantity}} × {{price}}",
     "treatmentPrice": "{{name}} ({{price}})"
   },

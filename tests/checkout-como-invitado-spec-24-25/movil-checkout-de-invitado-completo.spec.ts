@@ -46,7 +46,8 @@ test.describe("Checkout como invitado (SPEC-24/25)", () => {
     const telefono = page.getByLabel("Teléfono celular (10 dígitos)");
     await expect(email).toHaveAttribute("type", "email");
     await expect(telefono).toHaveAttribute("type", "tel");
-    await expect(telefono).toHaveAttribute("inputmode", "numeric");
+    // "tel" y no "numeric": el teclado del celular ofrece "+" para la lada +52, que el formulario acepta.
+    await expect(telefono).toHaveAttribute("inputmode", "tel");
 
     await email.fill("invitada@example.test");
     await page.getByLabel("Nombre", { exact: true }).fill("Ana");

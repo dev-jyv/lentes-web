@@ -5,6 +5,7 @@
  * API de la tienda en línea de lentes de contacto. Fuente de verdad del contrato con lentes-web.
  * OpenAPI spec version: 0.1.0
  */
+import type { VisionType } from './visionType';
 
 /**
  * @nullable
@@ -13,4 +14,5 @@ export type CartItemLensPackage = {
   id: string;
   name: string;
   requires_prescription: boolean;
+  vision_type: VisionType;
 } | null;

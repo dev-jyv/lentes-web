@@ -191,7 +191,7 @@ test.describe("Cuenta (SESION, solo lectura)", () => {
       await esferaOd.fill("-2.30");
       await formulario.getByRole("button", { name: "Enviar receta" }).click();
       await expect(esferaOd).toHaveAttribute("aria-invalid", "true");
-      await expect(formulario.getByText("Número en pasos de 0.25").first()).toBeVisible();
+      await expect(formulario.getByText("Pasos de 0.25").first()).toBeVisible();
       for (const err of await formulario.locator("p.text-destructive, p.text-xs.text-destructive").all()) {
         const b = (await err.boundingBox())!;
         expect(b.x).toBeGreaterThanOrEqual(0);

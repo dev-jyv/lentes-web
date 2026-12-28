@@ -43,8 +43,8 @@ test.describe("Bordes y errores transversales", () => {
     const subtotalDrawer = (await drawer.locator("strong").last().innerText()).trim();
     expect(totalLineaDrawer).toMatch(MXN);
     expect(subtotalDrawer).toMatch(MXN);
-    // El desglose "Armazón $X + micas $Y" usa el precio de la ficha.
-    await expect(drawer.getByText(/Armazón \$[\d,]+\.\d{2} \+ micas \$[\d,]+\.\d{2}/)).toContainText(`Armazón ${textoFicha}`);
+    // El desglose usa el precio de la ficha: "Armazón $X, sin micas" en "Solo armazón" o "Armazón $X + micas $Y".
+    await expect(drawer.getByText(/Armazón \$[\d,]+\.\d{2}(, sin micas| \+ micas (\$[\d,]+\.\d{2}|incluidas))/)).toContainText(`Armazón ${textoFicha}`);
     await drawer.getByRole("button", { name: "Cerrar" }).click();
     await expect(drawer).toBeHidden();
 

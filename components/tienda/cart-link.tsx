@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 import { useCartDrawer } from "@/components/tienda/cart-drawer";
-import { useGetCart } from "@/lib/api/generated/api";
 import { t } from "@/lib/i18n";
+import { useCart } from "@/lib/keep-last-ok";
 
 export function CartLink({ icon }: { icon: ReactNode }) {
-  const { data } = useGetCart();
+  const { data } = useCart();
   const { open } = useCartDrawer();
   const count = data?.status === 200 ? data.data.item_count : 0;
   return (

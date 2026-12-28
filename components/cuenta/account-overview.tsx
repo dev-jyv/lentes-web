@@ -6,10 +6,11 @@ import type { ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderStatusBadge } from "@/components/cuenta/order-status-badge";
-import { useGetMe, useListAddresses, useListMyOrders } from "@/lib/api/generated/api";
+import { useGetMe, useListMyOrders } from "@/lib/api/generated/api";
 import { formatMxn } from "@/lib/format";
 import { orderFolio } from "@/lib/order";
 import { t } from "@/lib/i18n";
+import { isFirstLoad, useAddresses } from "@/lib/keep-last-ok";
 
 const monthYear = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "America/Mexico_City" });
 const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" });
@@ -29,10 +30,10 @@ function Tile({ href, icon, title, children }: { href: string; icon: ReactNode; 
 
 export function AccountOverview() {
   const me = useGetMe();
-  const addresses = useListAddresses();
+  const addresses = useAddresses();
   const orders = useListMyOrders();
 
-  if (me.isLoading || addresses.isLoading || orders.isLoading) {
+  if (me.isLoading || isFirstLoad(addresses) || orders.isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-36 w-full rounded-2xl" />

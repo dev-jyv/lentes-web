@@ -1,15 +1,27 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useListPrescriptions } from "@/lib/api/generated/api";
 import { hasRxValues, isExpired, rxName, rxStatusLabel } from "@/lib/prescription";
 import { t } from "@/lib/i18n";
+import { isFirstLoad, usePrescriptions } from "@/lib/keep-last-ok";
 
 export function PrescriptionList() {
-  const { data, isLoading } = useListPrescriptions();
-  if (isLoading) return <Skeleton className="h-20 w-full" />;
-  const items = data?.status === 200 ? data.data.items : [];
+  const query = usePrescriptions();
+  if (isFirstLoad(query)) return <Skeleton className="h-20 w-full" />;
+  // Sin una lista leída no se dice que no hay recetas.
+  if (query.data?.status !== 200) {
+    return (
+      <div className="space-y-2 text-sm">
+        <p role="alert" className="text-destructive">{t("checkout.rx.loadFailed")}</p>
+        <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
+          {query.isFetching ? t("common.loading") : t("common.retry")}
+        </Button>
+      </div>
+    );
+  }
+  const items = query.data.data.items;
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{t("rx.empty")}</p>;
 
   return (

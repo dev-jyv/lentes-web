@@ -64,12 +64,14 @@ test.describe("Carrito: drawer y pagina /carrito", () => {
     // La línea muestra armazón, necesidad y tratamiento con su precio extra o Gratis
     await expect(linea.getByText(carrito!.paquete.name).first()).toBeVisible();
     await expect(linea.getByText(carrito!.tratamiento.name).first()).toBeVisible();
-    const desglose = linea.getByText(/^Armazón \$[\d,]+\.\d{2} \+ micas \$[\d,]+\.\d{2} \+ .+ (\$[\d,]+\.\d{2}|Gratis)$/);
+    // Micas sin costo propio se muestran como "micas incluidas" (sin monto).
+    const desglose = linea.getByText(/^Armazón \$[\d,]+\.\d{2} \+ micas (\$[\d,]+\.\d{2}|incluidas) \+ .+ (\$[\d,]+\.\d{2}|Gratis)$/);
     await expect(desglose).toBeVisible();
     const texto = await desglose.innerText();
-    const montos = [...texto.matchAll(/\$([\d,]+\.\d{2})/g)].map((m) => Math.round(parseFloat(m[1].replace(/,/g, "")) * 100));
-    // Si el tratamiento es gratis el texto no trae tercer monto
-    const [armazon, micas, extra = 0] = montos;
+    const monto = (s?: string) => (s ? Math.round(parseFloat(s.replace(/,/g, "")) * 100) : 0);
+    const partes = texto.match(/^Armazón \$([\d,]+\.\d{2}) \+ micas (?:\$([\d,]+\.\d{2})|incluidas) \+ .+? (?:\$([\d,]+\.\d{2})|Gratis)$/)!;
+    // Micas incluidas o tratamiento gratis: ese monto es 0.
+    const [armazon, micas, extra] = [monto(partes[1]), monto(partes[2]), monto(partes[3])];
     expect(micas, "precio de micas coincide con la API").toBe(carrito!.paquete.price_cents);
     expect(armazon, "precio del armazón coincide con la API").toBe(carrito!.variante.price_cents);
     expect(extra, "precio del tratamiento coincide con la API").toBe(carrito!.tratamiento.price_cents);

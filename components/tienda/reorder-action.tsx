@@ -104,7 +104,7 @@ export function useReorder(orderId: string) {
         staleTime: 0,
         // Como la mutación: TanStack no debe pausar la lectura con el candado tomado si cree que no hay red.
         networkMode: "always",
-        // Un 5xx no se guarda como dato fresco: el mutator no lanza y el carrito lo pintaría como vacío.
+        // Un 5xx no se guarda como dato fresco: el mutator no lanza y el carrito mostraría su error de carga.
         queryFn: async () => {
           const r = await getCart({ signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
           if (r.status !== 200) throw new Error(`cart ${r.status}`);

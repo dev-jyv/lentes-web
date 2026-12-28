@@ -9,15 +9,14 @@ import { getProduct } from "@/lib/api/generated/api";
 import { env } from "@/lib/env";
 import { imageSrc } from "@/lib/images";
 import { productHref } from "@/lib/format";
-import { loadCatalog } from "@/lib/storefront";
+import { foundOrThrow, loadCatalog } from "@/lib/storefront";
 import { t } from "@/lib/i18n";
 import { FavoriteButton } from "@/components/tienda/favorite-button";
 
 type Props = { params: Promise<{ slug: string }> };
 
 async function load(slug: string) {
-  const res = await getProduct(slug);
-  return res.status === 200 ? res.data : undefined;
+  return foundOrThrow(await getProduct(slug));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

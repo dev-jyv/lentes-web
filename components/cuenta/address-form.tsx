@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,13 +12,15 @@ import { Label } from "@/components/ui/label";
 import { createAddress, getListAddressesQueryKey, updateAddress, useGetPostalCode } from "@/lib/api/generated/api";
 import type { Address, AddressInput } from "@/lib/api/generated/model";
 import { t } from "@/lib/i18n";
+import { revealFirstInvalid } from "@/lib/form";
+import { normalizePhone } from "@/lib/phone";
 
 const req = z.string().trim().min(1, t("validation.required"));
 const schema = z.object({
   recipient: req, street: req, ext_number: req, int_number: z.string(),
   neighborhood: req, city: req, state: req,
   postal_code: z.string().regex(/^\d{5}$/, t("validation.fiveDigits")),
-  phone: z.string().regex(/^\d{10}$/, t("validation.tenDigits")),
+  phone: z.string().transform(normalizePhone).pipe(z.string().regex(/^\d{10}$/, t("validation.tenDigits"))),
   // Obligatorias en la tienda (SPEC 25); en la API son opcionales para no romper direcciones anteriores.
   references: req.max(200, t("validation.max200")),
   is_default: z.boolean(),
@@ -40,7 +42,7 @@ const f = (name: FieldName, autoComplete: string, extra: Partial<Field> = {}): F
 const OTHER = "__other__";
 // Consulta oficial de Correos de México para quien no conoce su código postal.
 const POSTAL_LOOKUP_URL = "https://www.correosdemexico.gob.mx/SSLServicios/ConsultaCP/Descarga.aspx";
-const selectClass = "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
+const selectClass = "h-8 pointer-coarse:min-h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
 
 // Formulario de dirección compartido por el checkout (SPEC 19) y la libreta de direcciones (SPEC 21).
 // El código postal va primero y completa estado, municipio y colonias con el catálogo de Correos de México (SPEC 23).
@@ -75,7 +77,6 @@ export function AddressForm({
   const [otherNeighborhood, setOtherNeighborhood] = useState(false);
 
   const cp = useWatch({ control, name: "postal_code" });
-  const neighborhood = useWatch({ control, name: "neighborhood" });
   // Una dirección guardada conserva sus valores hasta que el cliente cambie el código postal.
   const lookup = /^\d{5}$/.test(cp ?? "") && cp !== start?.postal_code;
   const query = useGetPostalCode(cp, { query: { enabled: lookup, staleTime: 86_400_000, retry: false } });
@@ -129,7 +130,7 @@ export function AddressForm({
       }
       await queryClient.invalidateQueries({ queryKey: getListAddressesQueryKey() });
       onSaved?.(res.data as Address);
-    })}>
+    }, (_, e) => revealFirstInvalid(e?.target))}>
       <div className="space-y-1.5 sm:col-span-2">
         <Label htmlFor={id("postal_code")}>{t("checkout.address.postalCode")}</Label>
         <Input id={id("postal_code")} autoComplete="postal-code" inputMode="numeric" maxLength={5} className="sm:max-w-48"
@@ -159,21 +160,25 @@ export function AddressForm({
       {neighborhoodSelect ? (
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor={id("neighborhood")}>{t("checkout.address.neighborhood")}</Label>
-          <select id={id("neighborhood")} className={selectClass} autoComplete="address-level3" aria-invalid={!!nbErr}
-            aria-describedby={nbErr ? `${id("neighborhood")}-error` : undefined}
-            value={place.neighborhoods.some((n) => n.name === neighborhood) ? neighborhood : ""}
-            onChange={(e) => {
-              if (e.target.value === OTHER) {
-                setOtherNeighborhood(true);
-                setValue("neighborhood", "");
-              } else setValue("neighborhood", e.target.value, { shouldValidate: true });
-            }}>
-            <option value="" disabled>{t("checkout.address.chooseNeighborhood")}</option>
-            {place.neighborhoods.map((n) => (
-              <option key={`${n.name}-${n.type}`} value={n.name}>{n.name} ({n.type})</option>
-            ))}
-            <option value={OTHER}>{t("checkout.address.otherNeighborhood")}</option>
-          </select>
+          {/* Controller liga la lista al formulario: así, al enviar sin colonia, el foco llega aquí y no se queda en el botón. */}
+          <Controller control={control} name="neighborhood" render={({ field }) => (
+            <select id={id("neighborhood")} ref={field.ref} name={field.name} onBlur={field.onBlur} className={selectClass}
+              autoComplete="address-level3" aria-invalid={!!nbErr}
+              aria-describedby={nbErr ? `${id("neighborhood")}-error` : undefined}
+              value={place.neighborhoods.some((n) => n.name === field.value) ? field.value : ""}
+              onChange={(e) => {
+                if (e.target.value === OTHER) {
+                  setOtherNeighborhood(true);
+                  field.onChange("");
+                } else setValue("neighborhood", e.target.value, { shouldValidate: true });
+              }}>
+              <option value="" disabled>{t("checkout.address.chooseNeighborhood")}</option>
+              {place.neighborhoods.map((n) => (
+                <option key={`${n.name}-${n.type}`} value={n.name}>{n.name} ({n.type})</option>
+              ))}
+              <option value={OTHER}>{t("checkout.address.otherNeighborhood")}</option>
+            </select>
+          )} />
           {nbErr && <p id={`${id("neighborhood")}-error`} className="text-xs text-destructive">{nbErr}</p>}
         </div>
       ) : (

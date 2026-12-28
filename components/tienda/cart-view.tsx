@@ -7,16 +7,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { CartLoadError, isCartOutdated } from "@/components/tienda/cart-load-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  getGetCartQueryKey, useDeleteCartItem, useGetCart, useUpdateCartItem,
+  getGetCartQueryKey, useDeleteCartItem, useUpdateCartItem,
 } from "@/lib/api/generated/api";
 import type { Cart, CartItem } from "@/lib/api/generated/model";
 import { useCatalog } from "@/components/catalog-provider";
 import { formatMxn, productHref } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { imageSrc } from "@/lib/images";
+import { isFirstLoad, useCart } from "@/lib/keep-last-ok";
 import { rich } from "@/lib/rich";
 
 const eyeLabel = { right: t("cart.rightEye"), left: t("cart.leftEye"), both: t("cart.bothEyes") } as const;
@@ -38,25 +40,47 @@ function describe(i: CartItem) {
   ].filter(Boolean).join(" · ");
 }
 
+// "Solo armazón" no lleva micas. Solo `vision_type` lo distingue con certeza ("Sin graduación" sin tratamiento también es un
+// paquete sin receta y sin costo). Una API anterior no lo manda: entonces no se adivina y el texto sigue como antes.
+const visionKnown = (i: CartItem) => i.lens_package?.vision_type != null;
+export const isFrameOnly = (i: CartItem) => i.lens_package?.vision_type === "frame_only";
+// Alguna línea del carrito lleva micas que se fabrican a medida (sin `vision_type`, se asume que sí).
+export const hasMicas = (items: CartItem[]) => items.some((i) => i.category === "frame" && i.lens_package && !isFrameOnly(i));
+
+function framePrices(item: CartItem) {
+  const { frame_price_cents: frame, package_price_cents: lenses, treatment_price_cents: treatment } = item;
+  if (frame == null || lenses == null) return null;
+  if (isFrameOnly(item)) return t("cart.frameOnlyPrice", { frame: formatMxn(frame) });
+  // Micas sin costo propio (p. ej. "Sin graduación"): se dicen incluidas, igual que en la ficha, y no "micas $0.00".
+  const micas = lenses > 0 || !visionKnown(item) ? t("cart.lensesPrice", { lenses: formatMxn(lenses) }) : t("cart.lensesIncluded");
+  return item.lens_treatment && treatment != null
+    ? t("cart.framePlusLensesAndTreatment", { frame: formatMxn(frame), lenses: micas, treatment: item.lens_treatment.name, price: formatMxn(treatment) })
+    : t("cart.framePlusLenses", { frame: formatMxn(frame), lenses: micas });
+}
+
 // Color, necesidad visual y tratamiento de una línea de armazón, con su desglose de precios vigente.
 // También la usa el resumen del checkout.
 export function FrameDetails({ item }: { item: CartItem }) {
   const catalog = useCatalog();
   const color = item.color ? catalog.label("frame_color", item.color) : null;
   const parts = [color, item.lens_package?.name, item.lens_treatment?.name].filter(Boolean);
-  const { frame_price_cents: frame, package_price_cents: lenses, treatment_price_cents: treatment } = item;
+  const prices = framePrices(item);
   return (
     <>
       <p className="text-sm">{parts.join(" · ")}</p>
-      {frame != null && lenses != null && (
-        <p className="text-xs text-muted-foreground">
-          {item.lens_treatment && treatment != null
-            ? t("cart.framePlusLensesAndTreatment", {
-              frame: formatMxn(frame), lenses: formatMxn(lenses), treatment: item.lens_treatment.name, price: formatMxn(treatment),
-            })
-            : t("cart.framePlusLenses", { frame: formatMxn(frame), lenses: formatMxn(lenses) })}
-        </p>
-      )}
+      {prices && <p className="text-xs text-muted-foreground">{prices}</p>}
+    </>
+  );
+}
+
+// Ojo y graduación de una línea de lentes de contacto. También la usa el resumen del checkout, donde dos líneas del
+// mismo producto solo se distinguen por esto.
+export function LensDetails({ item }: { item: CartItem }) {
+  return (
+    <>
+      <p className="text-sm">{eyeLabel[item.eye]}</p>
+      <p className="optic text-xs text-muted-foreground">{describe(item)}</p>
+      {item.on_demand && <p className="text-xs text-muted-foreground">{t("cart.onDemand")}</p>}
     </>
   );
 }
@@ -122,11 +146,7 @@ function CartLine({ item: i, pending, busy, onQuantity, onRemove }: {
         {i.category === "frame" ? (
           <FrameLine item={i} />
         ) : (
-          <>
-            <p className="text-sm">{eyeLabel[i.eye]}</p>
-            <p className="optic text-xs text-muted-foreground">{describe(i)}</p>
-            {i.on_demand && <p className="text-xs text-muted-foreground">{t("cart.onDemand")}</p>}
-          </>
+          <LensDetails item={i} />
         )}
         {!i.purchasable && <p role="alert" className="text-xs text-destructive">{unavailableText(i)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-2">
@@ -191,14 +211,19 @@ function CartSummary({ cart }: { cart: Cart }) {
 
 export function CartView({ variant = "page" }: { variant?: Variant }) {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useGetCart();
+  const cartQuery = useCart();
+  const { data, isFetching, isError, isPaused, isStale, failureCount, refetch } = cartQuery;
   // 200 trae el carrito actualizado; ante 409 (sin existencias) u otro error se vuelve a consultar.
-  const onSuccess = (res: { status: number }) =>
-    res.status === 200
-      ? queryClient.setQueryData(getGetCartQueryKey(), res)
-      : queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
-  const update = useUpdateCartItem({ mutation: { onSuccess } });
-  const remove = useDeleteCartItem({ mutation: { onSuccess } });
+  // No se espera esa consulta: sin conexión queda en pausa y dejaría el carrito bloqueado.
+  const onSuccess = (res: { status: number }) => {
+    if (res.status === 200) queryClient.setQueryData(getGetCartQueryKey(), res);
+    else void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+  };
+  // Una relectura que salió antes de este cambio traería de vuelta el carrito anterior.
+  const onMutate = () => queryClient.cancelQueries({ queryKey: getGetCartQueryKey() });
+  // Sin conexión falla al momento y avisa; por omisión React Query pausa la petición y la enviaría sola al volver la red.
+  const update = useUpdateCartItem({ mutation: { onMutate, onSuccess, networkMode: "always" } });
+  const remove = useDeleteCartItem({ mutation: { onMutate, onSuccess, networkMode: "always" } });
   // El ref corta los clics repetidos antes de que React vuelva a pintar; el estado dice qué renglón
   // muestra el loader. Mientras hay una operación en curso, todo el carrito queda bloqueado.
   const inFlight = useRef(false);
@@ -238,9 +263,15 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
   }
 
   const drawer = variant === "drawer";
-  if (isLoading) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
-  const cart = data?.status === 200 ? data.data : undefined;
-  if (!cart || cart.items.length === 0) {
+  if (isFirstLoad(cartQuery)) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
+  const outdated = isCartOutdated({ isError, isPaused, isFetching, failureCount });
+  if (data?.status !== 200 || (outdated && data.data.items.length === 0)) {
+    return <CartLoadError onRetry={() => void refetch()} retrying={isFetching} className={drawer ? "px-5 py-12" : "py-10"} />;
+  }
+  const cart = data.data;
+  // Vacío, pero con una relectura en curso: puede faltar lo que se acaba de agregar.
+  if (cart.items.length === 0 && isStale && isFetching) return <Skeleton className={cn("h-40", drawer ? "m-5" : "w-full")} />;
+  if (cart.items.length === 0) {
     return (
       <div className={cn("space-y-4 text-center", drawer ? "px-5 py-12" : "py-10")}>
         <p className="text-muted-foreground">{t("cart.empty")}</p>
@@ -262,10 +293,12 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
     </ul>
   );
 
+  const notice = outdated && <CartLoadError outdated onRetry={() => void refetch()} retrying={isFetching} className="p-5 text-sm" />;
+
   if (drawer) {
     return (
       <>
-        <div className="min-h-0 flex-1 overflow-y-auto">{lines}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{notice}{lines}</div>
         <div className="border-t bg-secondary p-5">
           <CartSummary cart={cart} />
         </div>
@@ -275,7 +308,7 @@ export function CartView({ variant = "page" }: { variant?: Variant }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-      {lines}
+      <div>{notice}{lines}</div>
       <aside className="h-fit rounded-xl border bg-card p-5 lg:sticky lg:top-36">
         <CartSummary cart={cart} />
       </aside>

@@ -21,9 +21,7 @@ for (const vp of viewports) {
   test.describe(`Ficha de producto - ${vp.nombre}`, () => {
     test.use({ viewport: vp.size });
 
-    // BUG: las imágenes de producto deben cargar (naturalWidth > 0) — products/acuvue-oasys-1-day/1.jpg, products/air-optix-plus-hydraglyde/1.jpg y products/air-optix-plus-hydraglyde-astigmatismo/1.jpg devuelven 404 en R2 (dato, no código)
-    // Detectado por /test-healer el 2026-11-26; el resto de bugs se corrigió el 2026-11-27. Quitar test.skip cuando se suban las imágenes a R2.
-    test.skip(`P1 Ficha de lente de contacto (${vp.nombre})`, async ({ page }) => {
+    test(`P1 Ficha de lente de contacto (${vp.nombre})`, async ({ page }) => {
       // 1. Precondición: ANÓNIMO. Abrir /lentes/acuvue-oasys-1-day.
       await abrirFicha(page);
       const main = page.getByRole("main");
@@ -35,11 +33,10 @@ for (const vp of viewports) {
       await expect.soft(migas.getByRole("link", { name: "Acuvue" })).toBeVisible();
 
       // Imagen principal cargada
-      // HAL-02: la imagen principal de Acuvue está rota (naturalWidth 0); la aserción falla a propósito.
       const imagen = main.getByRole("img", { name: /Acuvue Oasys 1-Day/ }).first();
       await expect.soft(imagen).toBeVisible();
       const naturalWidth = await imagen.evaluate((el) => (el as HTMLImageElement).naturalWidth);
-      expect.soft(naturalWidth, "HAL-02: la imagen principal debe cargar (naturalWidth > 0)").toBeGreaterThan(0);
+      expect.soft(naturalWidth, "la imagen principal debe cargar (naturalWidth > 0)").toBeGreaterThan(0);
 
       // Marca, h1, texto de receta
       await expect.soft(main.getByRole("link", { name: "Acuvue", exact: true }).first()).toBeVisible();
@@ -92,14 +89,16 @@ for (const vp of viewports) {
       await esferaOd.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("listbox")).toBeVisible();
+      // La segunda opción del catálogo: el rango de esferas cambia con los datos.
+      const segunda = (await page.getByRole("option").nth(1).innerText()).trim();
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("listbox")).toBeHidden();
-      await expect(esferaOd).toContainText("-5.75");
+      await expect(esferaOd).toContainText(segunda);
 
       await main.getByRole("button", { name: "Misma graduación en ambos ojos" }).click();
       const esferaOi = oi.getByRole("combobox").first();
-      await expect.soft(esferaOi).toContainText("-5.75");
+      await expect.soft(esferaOi).toContainText(segunda);
 
       // Valores ópticos con clase .optic en fuente monoespaciada
       for (const esfera of [esferaOd, esferaOi]) {

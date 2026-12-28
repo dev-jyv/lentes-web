@@ -1799,7 +1799,8 @@ export const getAddCartItemUrl = () => {
 
 /**
  * Sin sesión ni token válido crea un carrito anónimo y devuelve `cart_token`; el cliente debe
- * guardarlo y enviarlo en `X-Cart-Token`. Falla con 409 si no hay existencias suficientes.
+ * guardarlo y enviarlo en `X-Cart-Token`. Falla con 409 si no hay existencias suficientes: se suman todas las
+ * líneas de la misma variante (ojo derecho e izquierdo; un armazón con distintos paquetes o tratamientos).
  * @summary Agrega una variante para un ojo (suma si la línea ya existe)
  */
 export const addCartItem = async (cartItemInput: CartItemInput, options?: Parameters<typeof apiFetch>[1]): Promise<addCartItemResponse> => {
@@ -1853,7 +1854,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Sin sesión ni token válido crea un carrito anónimo y devuelve `cart_token`; el cliente debe
- * guardarlo y enviarlo en `X-Cart-Token`. Falla con 409 si no hay existencias suficientes.
+ * guardarlo y enviarlo en `X-Cart-Token`. Falla con 409 si no hay existencias suficientes: se suman todas las
+ * líneas de la misma variante (ojo derecho e izquierdo; un armazón con distintos paquetes o tratamientos).
  * @summary Agrega una variante para un ojo (suma si la línea ya existe)
  */
 export const useAddCartItem = <TError = ProblemResponse,
@@ -1905,6 +1907,8 @@ export const getUpdateCartItemUrl = (id: string,) => {
 }
 
 /**
+ * `409` si al subir la cantidad la suma de las líneas de la misma variante rebasa las existencias, o si la línea
+ * sola las rebasa. Bajarla siempre se permite mientras la línea no rebase por sí sola lo disponible.
  * @summary Cambia la cantidad de una línea
  */
 export const updateCartItem = async (id: string,
@@ -1957,7 +1961,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCartItemMutationError = ProblemResponse
     export type UpdateCartItemMutationVariables = {id: string;data: CartItemUpdate}
 
-    /** @summary Cambia la cantidad de una línea */
+    /**
+ * `409` si al subir la cantidad la suma de las líneas de la misma variante rebasa las existencias, o si la línea
+ * sola las rebasa. Bajarla siempre se permite mientras la línea no rebase por sí sola lo disponible.
+ * @summary Cambia la cantidad de una línea
+ */
 export const useUpdateCartItem = <TError = ProblemResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCartItem>>, TError,UpdateCartItemMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<

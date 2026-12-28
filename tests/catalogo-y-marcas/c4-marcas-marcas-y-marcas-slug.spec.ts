@@ -24,9 +24,7 @@ async function verificarImagen(img: Locator, etiqueta: string) {
 }
 
 test.describe("Catalogo y marcas", () => {
-  // BUG: las imágenes de producto deben cargar (naturalWidth > 0) — products/acuvue-oasys-1-day/1.jpg, products/air-optix-plus-hydraglyde/1.jpg y products/air-optix-plus-hydraglyde-astigmatismo/1.jpg devuelven 404 en R2 (dato, no código)
-  // Detectado por /test-healer el 2026-11-26; el resto de bugs se corrigió el 2026-11-27. Quitar test.skip cuando se suban las imágenes a R2.
-  test.skip("C4 Marcas /marcas y /marcas/[slug]", async ({ page }) => {
+  test("C4 Marcas /marcas y /marcas/[slug]", async ({ page }) => {
     // 1. Precondicion: ANONIMO. Abrir /marcas y una marca existente.
     await page.goto("/marcas");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { env } from "@/lib/env";
 
 declare global {
@@ -21,7 +21,10 @@ function loadScript(): Promise<void> {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT}"]`);
     const s = existing ?? Object.assign(document.createElement("script"), { src: SCRIPT, async: true });
     s.addEventListener("load", () => resolve());
-    s.addEventListener("error", () => reject(new Error("turnstile")));
+    s.addEventListener("error", () => {
+      s.remove(); // el siguiente intento lo carga de nuevo
+      reject(new Error("turnstile"));
+    });
     if (!existing) document.head.appendChild(s);
   });
 }
@@ -35,9 +38,17 @@ export function useTurnstile() {
   const required = !!env.turnstileSiteKey;
 
   const ref = useCallback((el: HTMLDivElement | null) => {
-    if (!el || !required) return;
+    if (!required) return;
+    // El contenedor se desmontó (p. ej. al cerrar el paso de Pago): su widget y su token ya no sirven, y al volver se crea
+    // otro en el contenedor nuevo.
+    if (!el) {
+      if (widgetId.current) window.turnstile?.remove(widgetId.current);
+      widgetId.current = undefined;
+      setToken(undefined);
+      return;
+    }
     loadScript().then(() => {
-      if (!window.turnstile || widgetId.current) return;
+      if (!window.turnstile || widgetId.current || !el.isConnected) return;
       widgetId.current = window.turnstile.render(el, {
         sitekey: env.turnstileSiteKey,
         size: "flexible",
@@ -47,10 +58,6 @@ export function useTurnstile() {
       });
     }).catch(() => setToken(undefined));
   }, [required]);
-
-  useEffect(() => () => {
-    if (widgetId.current) window.turnstile?.remove(widgetId.current);
-  }, []);
 
   // Los tokens son de un solo uso: reiniciar tras cada intento.
   const reset = useCallback(() => {
